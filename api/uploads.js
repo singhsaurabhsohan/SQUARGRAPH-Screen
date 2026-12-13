@@ -10,6 +10,83 @@ const playlistIdPattern = /^[\w-]{10,100}$/;
 const lastGood = new Map();
 const maxItems = 15;
 
+function plainText(value) {
+  const text = typeof value === 'string' ? value : value?.content ?? value?.simpleText ?? value?.runs?.map(run => run.text).join('');
+  return typeof text === 'string' ? text.trim() : '';
+}
+
+function imageUrl(sources) {
+  const candidates = Array.isArray(sources) ? sources : Object.values(sources ?? {});
+  const source = candidates.find(item => (item.width ?? 0) >= 160) ?? candidates.at(-1);
+  try {
+    const url = new URL(source?.url, youtube);
+    if (url.protocol === 'https:' && ['i.ytimg.com', 'i9.ytimg.com', 'yt3.googleusercontent.com', 'yt3.ggpht.com'].includes(url.hostname)) return url.href;
+  } catch {}
+  return null;
+}
+
+function readInitialData(html) {
+  const payload = html.match(/(?:var ytInitialData|window\["ytInitialData"\])\s*=\s*(\{[\s\S]+?\});\s*<\/script>/)?.[1];
+  return payload ? JSON.parse(payload) : null;
+}
+
+function visit(value, inspect) {
+  if (!value || typeof value !== 'object') return;
+  inspect(value);
+  Object.values(value).forEach(child => visit(child, inspect));
+}
+
+function readProfile(data) {
+  const metadata = data?.metadata?.channelMetadataRenderer;
+  if (!metadata) return null;
+  const legacy = data?.header?.c4TabbedHeaderRenderer;
+  const header = data?.header?.pageHeaderRenderer?.content?.pageHeaderViewModel;
+  const sources = metadata.avatar?.thumbnails ?? legacy?.avatar?.thumbnails
+    ?? header?.image?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image?.sources;
+  const handle = metadata.vanityChannelUrl?.match(/\/@([^/?#]+)/)?.[1];
+  return {
+    name: plainText(metadata.title),
+    description: plainText(metadata.description),
+    avatar: imageUrl(sources),
+    handle: handle ? `@${handle}` : null,
+  };
+}
+
+function publicUrl(value) {
+  if (typeof value !== 'string' || (!/^https:\/\//i.test(value) && !value.startsWith('/redirect?'))) return null;
+  try {
+    let url = new URL(value, youtube);
+    if (url.hostname === 'www.youtube.com' && url.pathname === '/redirect') {
+      url = new URL(url.searchParams.get('q') ?? url.searchParams.get('url'));
+    }
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.port) return url.href;
+  } catch {}
+  return null;
+}
+
+function readAbout(html, expectedId) {
+  const data = readInitialData(html);
+  const metadata = data?.metadata?.channelMetadataRenderer;
+  if (metadata?.externalId !== expectedId) return null;
+  const links = new Map();
+  let description = plainText(metadata.description);
+  function collect(title, value) {
+    const url = value && publicUrl(value);
+    if (url && title && links.size < 12) links.set(url, { title, url });
+  }
+  visit(data, ({ aboutChannelViewModel: about, channelExternalLinkViewModel: link, channelAboutFullMetadataRenderer: legacy }) => {
+    if (about?.description) description = plainText(about.description);
+    if (link) {
+      const target = link.link?.commandRuns?.[0]?.onTap?.innertubeCommand?.urlEndpoint?.url ?? plainText(link.link);
+      collect(plainText(link.title), target);
+    }
+    for (const entry of legacy?.primaryLinks ?? []) {
+      collect(plainText(entry.title), entry.navigationEndpoint?.urlEndpoint?.url);
+    }
+  });
+  return { description, links: [...links.values()] };
+}
+
 async function fetchYouTube(url, accept, { allowMissing = false } = {}) {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(5500),
@@ -45,13 +122,13 @@ function readFeed(xml, channelId) {
 }
 
 function readChannelPage(html) {
-  const payload = html.match(/(?:var ytInitialData|window\["ytInitialData"\])\s*=\s*(\{[\s\S]+?\});\s*<\/script>/)?.[1];
-  const data = payload ? JSON.parse(payload) : null;
+  const data = readInitialData(html);
   const id = data?.metadata?.channelMetadataRenderer?.externalId
     ?? html.match(/<meta\s+itemprop="channelId"\s+content="([\w-]+)"/)?.[1];
   if (!channelIdPattern.test(id ?? '')) throw new Error('YouTube did not identify the channel');
   const tabs = data?.contents?.twoColumnBrowseResultsRenderer?.tabs;
-  if (!Array.isArray(tabs)) return { id, playlists: null, hasVideoTabs: null };
+  const profile = readProfile(data);
+  if (!Array.isArray(tabs)) return { id, profile, playlists: null, hasVideoTabs: null };
 
   const currentTab = tabs.find(tab => tab.tabRenderer?.selected)?.tabRenderer;
   const hasVideoTabs = tabs.some(({ tabRenderer }) => {
@@ -61,34 +138,39 @@ function readChannelPage(html) {
   });
   const playlists = new Map();
   function collect(value) {
-    if (!value || typeof value !== 'object' || playlists.size >= maxItems) return;
+    if (playlists.size >= maxItems) return;
     const tile = value.gridPlaylistRenderer ?? value.playlistRenderer;
     const lockup = value.lockupViewModel;
     const playlist = tile ? {
       id: tile.playlistId,
-      title: tile.title?.simpleText ?? tile.title?.runs?.map(run => run.text).join(''),
+      title: plainText(tile.title),
+      thumbnail: imageUrl(tile.thumbnail?.thumbnails ?? tile.thumbnailRenderer?.playlistVideoThumbnailRenderer?.thumbnail?.thumbnails),
     } : lockup?.contentType === 'LOCKUP_CONTENT_TYPE_PLAYLIST' ? {
       id: lockup.contentId,
-      title: lockup.metadata?.lockupMetadataViewModel?.title?.content,
+      title: plainText(lockup.metadata?.lockupMetadataViewModel?.title),
+      thumbnail: imageUrl(lockup.contentImage?.collectionThumbnailViewModel?.primaryThumbnail?.thumbnailViewModel?.image?.sources),
     } : null;
-    if (playlistIdPattern.test(playlist?.id ?? '') && typeof playlist.title === 'string') {
+    if (playlistIdPattern.test(playlist?.id ?? '') && playlist.title) {
       playlists.set(playlist.id, playlist);
     }
-    Object.values(value).forEach(collect);
   }
-  if (currentTab?.title === 'Playlists') collect(currentTab.content);
-  return { id, playlists: [...playlists.values()], hasVideoTabs };
+  if (currentTab?.title === 'Playlists') visit(currentTab.content, collect);
+  return { id, profile, playlists: [...playlists.values()], hasVideoTabs };
 }
 
 async function publicData(channel) {
-  const html = await (await fetchYouTube(`${youtube}/channel/${channel.id}/playlists`, 'text/html')).text();
-  const { id, playlists, hasVideoTabs } = readChannelPage(html);
-  if (id !== channel.id) throw new Error('YouTube returned a different channel');
-  const feed = `${youtube}/feeds/videos.xml?channel_id=${id}`;
-  const videos = await fetchYouTube(feed, 'application/atom+xml', { allowMissing: true })
-    .then(async response => response.status === 404 ? [] : readFeed(await response.text(), id))
-    .catch(() => hasVideoTabs === false ? [] : null);
-  return { id, playlists, videos };
+  const home = `${youtube}/channel/${channel.id}`;
+  const feed = `${youtube}/feeds/videos.xml?channel_id=${channel.id}`;
+  const [page, videos, about] = await Promise.all([
+    fetchYouTube(`${home}/playlists`, 'text/html').then(r => r.text()).then(readChannelPage),
+    fetchYouTube(feed, 'application/atom+xml', { allowMissing: true })
+      .then(async response => response.status === 404 ? [] : readFeed(await response.text(), channel.id))
+      .catch(() => null),
+    fetchYouTube(`${home}/about`, 'text/html').then(r => r.text()).then(html => readAbout(html, channel.id)).catch(() => null),
+  ]);
+  if (page.id !== channel.id) throw new Error('YouTube returned a different channel');
+  const profile = page.profile ? { ...page.profile, ...(about ?? {}) } : null;
+  return { id: page.id, profile, playlists: page.playlists, videos: videos ?? (page.hasVideoTabs === false ? [] : null) };
 }
 
 async function apiData(channel, key) {
@@ -97,12 +179,12 @@ async function apiData(channel, key) {
     url.search = new URLSearchParams({ ...params, key }).toString();
     return (await fetchYouTube(url, 'application/json')).json();
   }
-  const channelResponse = await query('channels', { part: 'contentDetails', id: channel.id });
+  const channelResponse = await query('channels', { part: 'snippet,contentDetails', id: channel.id });
   const source = channelResponse.items?.[0];
   const id = source?.id;
   const uploads = source?.contentDetails?.relatedPlaylists?.uploads;
   if (id !== channel.id || !playlistIdPattern.test(uploads ?? '')) throw new Error('YouTube did not identify the channel');
-  const [videoResult, playlistResult] = await Promise.allSettled([
+  const [videoResult, playlistResult, aboutResult] = await Promise.allSettled([
     query('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: String(maxItems) }).then(async results => {
       const ids = (results.items ?? []).map(item => item.contentDetails?.videoId).filter(id => videoIdPattern.test(id ?? ''));
       if (!ids.length) return [];
@@ -114,10 +196,18 @@ async function apiData(channel, key) {
       }));
     }),
     query('playlists', { part: 'snippet,contentDetails', channelId: id, maxResults: String(maxItems) }).then(results =>
-      (results.items ?? []).map(item => ({ id: item.id, title: item.snippet.title, count: item.contentDetails?.itemCount }))),
+      (results.items ?? []).map(item => ({ id: item.id, title: item.snippet.title, count: item.contentDetails?.itemCount, thumbnail: imageUrl(item.snippet.thumbnails) }))),
+    fetchYouTube(`${youtube}/channel/${id}/about`, 'text/html').then(r => r.text()).then(html => readAbout(html, id)),
   ]);
+  const profile = source.snippet ? {
+    name: source.snippet.title,
+    description: source.snippet.description,
+    avatar: imageUrl(source.snippet.thumbnails),
+    handle: source.snippet.customUrl?.startsWith('@') ? source.snippet.customUrl : null,
+    links: aboutResult.status === 'fulfilled' ? aboutResult.value?.links : undefined,
+  } : null;
   return {
-    id, videos: videoResult.status === 'fulfilled' ? videoResult.value : null,
+    id, profile, videos: videoResult.status === 'fulfilled' ? videoResult.value : null,
     playlists: playlistResult.status === 'fulfilled' ? playlistResult.value : null,
   };
 }
@@ -130,6 +220,7 @@ async function refresh(channel) {
     const usePrevious = previous && Date.now() - previous.storedAt < 3600_000;
     const result = {
       ...channel, ...data,
+      profile: data.profile ?? (usePrevious ? previous.result.profile : null),
       videos: data.videos ?? (usePrevious ? previous.result.videos : null),
       playlists: data.playlists ?? (usePrevious ? previous.result.playlists : null),
       videosDelayed: data.videos === null,
@@ -141,7 +232,7 @@ async function refresh(channel) {
     return result;
   } catch {
     const data = previous && Date.now() - previous.storedAt < 3600_000 ? previous.result : channel;
-    return { ...data, videos: data.videos ?? null, playlists: data.playlists ?? null, videosDelayed: true, playlistsDelayed: true };
+    return { ...data, profile: data.profile ?? null, videos: data.videos ?? null, playlists: data.playlists ?? null, videosDelayed: true, playlistsDelayed: true };
   }
 }
 
