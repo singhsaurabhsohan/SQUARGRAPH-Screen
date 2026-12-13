@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#050505" />
+  <meta name="theme-color" content="#14231c" />
   <title>BARIBARI | AxisChronicle by SQUARGRAPH™</title>
   <meta name="description" content="A vivid dream leaves Samar with one name and a question that will not fade. BARIBARI, an original psychological mystery from SQUARGRAPH™." />
   
   <link rel="canonical" href="https://axischronicle.squargraph.com/" />
-  <meta property="og:title" content="BARIBARI — Releasing 27th Oct 2026 at 12:00 PM IST | AxisChronicle" />
+  <meta property="og:title" content="BARIBARI | AxisChronicle by SQUARGRAPH™" />
   <meta property="og:description" content="A vivid dream leaves Samar with one name and a question that will not fade. BARIBARI, an original mystery from SQUARGRAPH™." />
   <meta property="og:type" content="video.movie" />
   <meta property="og:url" content="https://axischronicle.squargraph.com/" />
@@ -17,1058 +17,117 @@
   <meta property="og:image:type" content="image/webp" />
   <meta property="og:image:width" content="1571" />
   <meta property="og:image:height" content="2106" />
-  <meta property="og:image:alt" content="Official BARIBARI poster by AxisChronicle and SQUARGRAPH." />
+  <meta property="og:image:alt" content="Official BARIBARI poster by AxisChronicle and SQUARGRAPH™." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="BARIBARI — Releasing 27th Oct 2026 at 12:00 PM IST" />
+  <meta name="twitter:title" content="BARIBARI | AxisChronicle by SQUARGRAPH™" />
   <meta name="twitter:description" content="A vivid dream leaves Samar with one name and a question that will not fade. BARIBARI, an original mystery from SQUARGRAPH™." />
   <meta name="twitter:image" content="https://axischronicle.squargraph.com/assets/images/baribari-official-poster.webp" />
-  <meta name="twitter:image:alt" content="Official BARIBARI poster by AxisChronicle and SQUARGRAPH." />
+  <meta name="twitter:image:alt" content="Official BARIBARI poster by AxisChronicle and SQUARGRAPH™." />
 
   <link rel="icon" type="image/png" href="./favicon-g-v2.png" />
-  <link rel="icon" type="image/png" href="./assets/logo/favicon-g-v2.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon-v2.png" />
 
-  <style>
-    @font-face {
-      font-family: 'Satoshi';
-      src: url('./assets/fonts/Satoshi-Regular.woff') format('woff');
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: 'Satoshi';
-      src: url('./assets/fonts/Satoshi-Medium.woff') format('woff');
-      font-weight: 500;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: 'Satoshi';
-      src: url('./assets/fonts/Satoshi-Bold.woff') format('woff');
-      font-weight: 700;
-      font-style: normal;
-      font-display: swap;
-    }
-
-    :root {
-      --bg: #050505;
-      --bg-card: #0A0B0A;
-      --surface-elevated: #111311;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-light: rgba(255, 255, 255, 0.16);
-      --border-accent: rgba(122, 168, 119, 0.35);
-      --text-hero: #FFFFFF;
-      --text-primary: #F2F0ED;
-      --text-secondary: #9E9C97;
-      --text-muted: #5A5854;
-      --accent-green: #3F5E3D;
-      --accent-green-bright: #7AA877;
-      --accent-glow: rgba(122, 168, 119, 0.22);
-      --accent-gold: #D4AF37;
-      --font: 'Satoshi', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --radius-pill: 999px;
-      --transition: 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html {
-      scroll-behavior: smooth;
-      background-color: var(--bg);
-      color: var(--text-primary);
-      font-family: var(--font);
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-
-    body {
-      background-color: var(--bg);
-      color: var(--text-primary);
-      font-family: var(--font);
-      font-size: 15px;
-      line-height: 1.6;
-      overflow-x: hidden;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-
-    a {
-      color: inherit;
-      text-decoration: none;
-      transition: color var(--transition), opacity var(--transition);
-    }
-
-    button {
-      font: inherit;
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: inherit;
-    }
-
-    ::selection {
-      background: rgba(122, 168, 119, 0.3);
-      color: #FFFFFF;
-    }
-
-    /* ── Layout Shell ── */
-    .shell {
-      width: 100%;
-      max-width: 1240px;
-      margin: 0 auto;
-      padding: 0 clamp(20px, 4.5vw, 64px);
-    }
-
-    /* ── Top Navigation Bar ── */
-    nav.nav-top {
-      position: sticky;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 100;
-      background: rgba(5, 5, 5, 0.88);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .nav-inner {
-      height: 70px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 20px;
-    }
-
-    .brand-cluster {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      letter-spacing: -0.01em;
-    }
-
-    .brand-mark-svg {
-      width: 18px;
-      height: 18px;
-      display: block;
-    }
-
-    .brand-divider {
-      color: var(--text-muted);
-      font-weight: 300;
-      font-size: 14px;
-    }
-
-    .brand-title {
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--text-hero);
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-    }
-
-    .page-nav-links {
-      display: flex;
-      align-items: center;
-      gap: clamp(14px, 2vw, 26px);
-    }
-
-    .page-nav-links a {
-      color: var(--text-secondary);
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      transition: color var(--transition);
-    }
-
-    .page-nav-links a:hover,
-    .page-nav-links a[aria-current="location"] {
-      color: var(--text-hero);
-    }
-
-    .pulse-dot {
-      width: 6px;
-      height: 6px;
-      background: var(--accent-green-bright);
-      border-radius: 50%;
-      box-shadow: 0 0 10px rgba(122, 168, 119, 0.8);
-      animation: pulseAnim 2s infinite ease-in-out;
-    }
-
-    @keyframes pulseAnim {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
-    }
-
-    .nav-pill-cta {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 500;
-      letter-spacing: 0.02em;
-      color: var(--text-hero);
-      padding: 7px 16px;
-      border: 1px solid var(--border-light);
-      border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.03);
-      transition: all var(--transition);
-    }
-    .nav-pill-cta:hover {
-      background: rgba(255, 255, 255, 0.09);
-      border-color: rgba(255, 255, 255, 0.35);
-    }
-
-    /* ── Main Section ── */
-    main {
-      flex: 1;
-      padding-top: clamp(40px, 7vh, 72px);
-      padding-bottom: clamp(64px, 10vh, 120px);
-    }
-
-    /* ── Premiere Header & Countdown Banner ── */
-    .premiere-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
-      gap: clamp(40px, 7vw, 104px);
-      align-items: center;
-      margin: 0 auto clamp(36px, 5vh, 56px);
-    }
-
-    .premiere-header {
-      text-align: left;
-      max-width: none;
-      margin: 0;
-    }
-
-    .premiere-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.26em;
-      text-transform: uppercase;
-      color: var(--accent-green-bright);
-      margin-bottom: 18px;
-    }
-
-    .series-title-hero {
-      font-size: clamp(48px, 6.8vw, 88px);
-      font-weight: 700;
-      letter-spacing: 0.045em;
-      line-height: 1;
-      color: var(--text-hero);
-      text-transform: uppercase;
-      margin-bottom: 14px;
-      text-shadow: 0 0 60px rgba(255, 255, 255, 0.12);
-    }
-
-    .premiere-callout {
-      display: block;
-      font-size: 15px;
-      font-weight: 500;
-      letter-spacing: 0.01em;
-      color: var(--text-hero);
-      line-height: 1.55;
-      margin-bottom: 24px;
-    }
-
-    .release-subtag {
-      display: block;
-      font-size: 12px;
-      letter-spacing: 0.2em;
-      font-weight: 500;
-      color: var(--accent-green-bright);
-      margin-top: 6px;
-      -webkit-text-fill-color: initial;
-    }
-
-    .social-follow-strip {
-      margin-top: 32px;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 12px;
-    }
-
-    .social-follow-label {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-    }
-
-    .social-links-pills {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .social-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
-      padding: 7px 15px;
-      border-radius: var(--radius-pill);
-      transition: all var(--transition);
-    }
-    .social-pill:hover {
-      color: var(--text-hero);
-      background: rgba(255, 255, 255, 0.08);
-      border-color: var(--border-light);
-      transform: translateY(-1px);
-    }
-    .social-pill svg {
-      opacity: 0.8;
-      transition: opacity var(--transition);
-    }
-    .social-pill:hover svg {
-      opacity: 1;
-    }
-
-    /* ── Live Countdown Timer ── */
-    .countdown-wrap {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: clamp(6px, 1.5vw, 14px);
-      margin: 28px 0 32px;
-      max-width: 620px;
-    }
-
-    .countdown-unit {
-      flex: 1;
-      min-width: 72px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
-      padding: clamp(12px, 2vw, 18px) 10px;
-      border-radius: 4px;
-      position: relative;
-      overflow: hidden;
-    }
-    .countdown-unit::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-    }
-
-    .countdown-num {
-      font-size: clamp(28px, 4.5vw, 46px);
-      font-weight: 700;
-      line-height: 1;
-      color: var(--text-hero);
-      font-variant-numeric: tabular-nums;
-      margin-bottom: 6px;
-    }
-
-    .countdown-label {
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-    }
-
-    .countdown-sep {
-      font-size: 24px;
-      color: var(--text-muted);
-      opacity: 0.5;
-      margin-bottom: 16px;
-    }
-
-    /* ── Reminder & Alert Action Buttons ── */
-    .premiere-actions {
-      display: inline-flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-
-    .btn-remind-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--text-hero);
-      color: #000000;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      padding: 12px 24px;
-      border-radius: var(--radius-pill);
-      border: 1px solid #FFFFFF;
-      transition: all var(--transition);
-      box-shadow: 0 4px 20px rgba(255, 255, 255, 0.15);
-    }
-    .btn-remind-primary:hover {
-      background: #E8E6E3;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 26px rgba(255, 255, 255, 0.25);
-    }
-
-
-    /* ── Official BARIBARI Poster ── */
-    .official-poster-figure {
-      width: 100%;
-      max-width: 420px;
-      margin: 0 auto;
-      border: 1px solid var(--border-light);
-      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.95), 0 0 120px rgba(63, 94, 61, 0.1);
-      overflow: hidden;
-    }
-
-    .official-poster-image {
-      display: block;
-      width: 100%;
-      height: auto;
-    }
-
-    /* ── Film introduction ── */
-    .story-section {
-      border-top: 1px solid var(--border);
-      margin-top: clamp(64px, 9vw, 112px);
-      padding-top: clamp(36px, 5vw, 64px);
-      scroll-margin-top: 100px;
-    }
-
-    .story-section {
-      display: grid;
-      grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.15fr);
-      gap: clamp(40px, 8vw, 128px);
-      align-items: start;
-    }
-
-    .section-eyebrow {
-      color: var(--accent-green-bright);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.2em;
-      line-height: 1.5;
-      text-transform: uppercase;
-    }
-
-    .story-heading h2,
-    .imprint-copy h2 {
-      margin-top: 18px;
-      color: var(--text-hero);
-      font-size: clamp(34px, 4.6vw, 62px);
-      font-weight: 600;
-      letter-spacing: -0.055em;
-      line-height: 1.02;
-    }
-
-    .story-copy {
-      max-width: 680px;
-      color: var(--text-secondary);
-      font-size: clamp(16px, 1.5vw, 18px);
-      line-height: 1.8;
-    }
-
-    .story-copy p + p { margin-top: 18px; }
-
-    .story-copy blockquote {
-      margin: 32px 0;
-      padding: 18px 24px;
-      border-left: 1px solid var(--accent-green-bright);
-      color: var(--text-hero);
-      font-size: clamp(19px, 2.4vw, 27px);
-      font-weight: 500;
-      letter-spacing: -0.025em;
-      line-height: 1.35;
-    }
-
-    .story-close {
-      color: var(--text-primary);
-      font-size: 14px;
-    }
-
-    /* ── Imprint ── */
-    .imprint-section {
-      display: grid;
-      grid-template-columns: minmax(220px, 0.75fr) minmax(0, 1.25fr);
-      gap: clamp(36px, 7vw, 96px);
-      margin-top: clamp(72px, 10vw, 128px);
-      padding: clamp(28px, 5vw, 56px);
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.02);
-      scroll-margin-top: 100px;
-    }
-
-    .imprint-copy h2 { margin-top: 0; font-size: clamp(28px, 3.8vw, 46px); }
-
-    .imprint-copy p {
-      max-width: 680px;
-      margin-top: 16px;
-      color: var(--text-secondary);
-      font-size: 15px;
-      line-height: 1.75;
-    }
-
-    .imprint-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 24px;
-      color: var(--text-hero);
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .imprint-link:hover { color: var(--accent-green-bright); }
-
-    :focus-visible {
-      outline: 2px solid var(--accent-green-bright);
-      outline-offset: 4px;
-    }
-
-    /* ── Reminder Modals ── */
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      background: rgba(0, 0, 0, 0.88);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      z-index: 1000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 0.25s ease, visibility 0.25s ease;
-    }
-    .modal-overlay.is-open {
-      opacity: 1;
-      visibility: visible;
-    }
-
-    .modal-box {
-      width: 100%;
-      max-width: 520px;
-      background: var(--surface-elevated);
-      border: 1px solid var(--border-light);
-      padding: clamp(28px, 5vw, 42px);
-      position: relative;
-      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.9);
-      transform: translateY(20px);
-      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .modal-overlay.is-open .modal-box {
-      transform: translateY(0);
-    }
-
-    .modal-close-btn {
-      position: absolute;
-      top: 20px;
-      right: 20px;
-      width: 32px;
-      height: 32px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--text-secondary);
-      border: 1px solid var(--border);
-      border-radius: 50%;
-      transition: all var(--transition);
-    }
-    .modal-close-btn:hover {
-      color: var(--text-hero);
-      border-color: var(--border-light);
-    }
-
-    .calendar-links-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-top: 18px;
-    }
-
-    .btn-cal-choice {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 12px;
-      border: 1px solid var(--border-light);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text-hero);
-      font-size: 12px;
-      font-weight: 500;
-      letter-spacing: 0.04em;
-      border-radius: 4px;
-      transition: all var(--transition);
-    }
-    .btn-cal-choice:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.3);
-    }
-
-    /* ── Minimal Studio Sign-off ── */
-    footer.studio-signoff {
-      border-top: 1px solid var(--border);
-      padding: 32px 0;
-      background: var(--bg);
-    }
-
-    .signoff-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 18px;
-      font-size: 12px;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-    }
-
-    .signoff-brand {
-      color: var(--text-secondary);
-      font-weight: 500;
-    }
-
-    .signoff-credits {
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-
-    .signoff-nav {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .signoff-nav a {
-      color: var(--text-secondary);
-      transition: color var(--transition);
-    }
-
-    .signoff-nav a:hover { color: var(--text-hero); }
-
-    .signoff-meta {
-      display: inline-flex;
-      align-items: center;
-      gap: 16px;
-    }
-    .signoff-meta a {
-      color: var(--text-secondary);
-    }
-    .signoff-meta a:hover {
-      color: var(--text-hero);
-    }
-
-    @media (max-width: 860px) {
-      .premiere-layout {
-        grid-template-columns: 1fr;
-        gap: 36px;
-      }
-      .premiere-header {
-        text-align: center;
-      }
-      .premiere-eyebrow {
-        justify-content: center;
-      }
-      .countdown-wrap {
-        justify-content: center;
-        margin-left: auto;
-        margin-right: auto;
-      }
-      .premiere-actions {
-        justify-content: center;
-      }
-      .social-follow-strip {
-        align-items: center;
-      }
-      .social-links-pills {
-        justify-content: center;
-      }
-      .official-poster-figure {
-        max-width: min(100%, 460px);
-      }
-      .story-section {
-        grid-template-columns: 1fr;
-        gap: 24px;
-      }
-      .imprint-section {
-        grid-template-columns: 1fr;
-        gap: 20px;
-      }
-      .signoff-inner {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .page-nav-links { display: none; }
-      .imprint-section { padding: 28px 22px; }
-    }
-
-    @media (max-width: 520px) {
-      .countdown-wrap {
-        gap: 5px;
-      }
-      .countdown-unit {
-        min-width: 0;
-        padding: 12px 5px;
-      }
-      .countdown-num {
-        font-size: clamp(24px, 8vw, 36px);
-      }
-      .countdown-sep {
-        font-size: 18px;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213" />
 </head>
 <body>
-
-  <!-- Top System Bar -->
-  <nav class="nav-top" aria-label="Primary Navigation">
-    <div class="shell nav-inner">
-      <a href="/" class="brand-cluster" aria-label="AxisChronicle by SQUARGRAPH">
-        <svg class="brand-mark-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" fill="currentColor">
-          <polygon fill="#FFFFFF" points="500,64.745 64.745,500 500,935.255 935.255,500 695,259.745 695,350.255 844.745,500 500,844.745 155.255,500 500,155.255"/>
-        </svg>
-        <span class="brand-divider">/</span>
-        <span class="brand-title">AXISCHRONICLE</span>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="axis-header">
+    <div class="axis-shell axis-header-inner">
+      <a class="axis-brand" href="/" aria-label="AxisChronicle home">
+        <img src="/logo-g-v2.webp" alt="SQUARGRAPH™" width="247" height="28">
+        <span>AxisChronicle</span>
       </a>
-
-      <div class="nav-actions">
-        <div class="page-nav-links">
-          <a href="#film">The Film</a>
-          <a href="#studio">The Imprint</a>
-        </div>
-        <a href="https://squargraph.com" target="_blank" rel="noopener noreferrer" class="nav-pill-cta">
-          squargraph.com <span aria-hidden="true">↗</span>
-        </a>
-      </div>
+      <nav class="axis-nav" aria-label="Primary">
+        <a href="#film">The film</a>
+        <a href="#studio">The imprint</a>
+        <a class="axis-button axis-button--outline" href="https://squargraph.com/">SQUARGRAPH™ <span aria-hidden="true">↗</span></a>
+      </nav>
     </div>
-  </nav>
+  </header>
 
   <main id="main">
-    <div class="shell">
-
-      <!-- Release details and official poster -->
-      <section class="premiere-layout" aria-label="BARIBARI release information and official poster">
-        <section class="premiere-header" aria-labelledby="premiereHeading">
-        <div class="premiere-eyebrow">
-          <span class="pulse-dot" aria-hidden="true"></span>
-          SQUARGRAPH™ Original Series
+    <section class="axis-feature" aria-labelledby="film-title">
+      <div class="axis-shell axis-feature-inner">
+        <div class="axis-feature-copy">
+          <p class="axis-eyebrow">A SQUARGRAPH™ original</p>
+          <h1 id="film-title">BARIBARI</h1>
+          <p class="axis-episode">Episode 1 · The Loop &amp; The Armor</p>
+          <p class="axis-lead">A vivid dream leaves Samar with one name and a question that follows him into the morning.</p>
+          <a href="#film" class="axis-button axis-button--primary">Explore the film <span aria-hidden="true">↓</span></a>
         </div>
-
-        <h1 id="premiereHeading" class="series-title-hero">BARIBARI</h1>
-        
-        <div class="premiere-callout">
-          Premiere streams exclusively on this page.
-          <span class="release-subtag">Episode 1: The Loop &amp; The Armor</span>
-        </div>
-
-        <!-- Live Countdown Timer -->
-        <div class="countdown-wrap" aria-label="Countdown to release: 27 October 2026 at 12:00 PM IST">
-          <div class="countdown-unit">
-            <div id="cntDays" class="countdown-num">00</div>
-            <div class="countdown-label">Days</div>
-          </div>
-          <div class="countdown-sep">:</div>
-          <div class="countdown-unit">
-            <div id="cntHours" class="countdown-num">00</div>
-            <div class="countdown-label">Hours</div>
-          </div>
-          <div class="countdown-sep">:</div>
-          <div class="countdown-unit">
-            <div id="cntMins" class="countdown-num">00</div>
-            <div class="countdown-label">Minutes</div>
-          </div>
-          <div class="countdown-sep">:</div>
-          <div class="countdown-unit">
-            <div id="cntSecs" class="countdown-num">00</div>
-            <div class="countdown-label">Seconds</div>
-          </div>
-        </div>
-
-        <!-- Quick Reminder Actions -->
-        <div class="premiere-actions">
-          <button id="btnOpenCalendarModal" class="btn-remind-primary" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="16" y1="2" x2="16" y2="6"></line>
-              <line x1="8" y1="2" x2="8" y2="6"></line>
-              <line x1="3" y1="10" x2="21" y2="10"></line>
-            </svg>
-            <span>Add to Calendar</span>
-          </button>
-
-        </div>
-
-        <!-- Social Channels & Community Connect -->
-        <div class="social-follow-strip">
-          <span class="social-follow-label">Follow us on Social</span>
-          <div class="social-links-pills">
-            <a href="https://facebook.com/squargraphstudios" target="_blank" rel="noopener noreferrer" class="social-pill" aria-label="Facebook (FB)">
-              <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-              <span>Facebook (FB)</span>
-            </a>
-            <a href="https://instagram.com/squargraph" target="_blank" rel="noopener noreferrer" class="social-pill" aria-label="Instagram">
-              <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4z"/></svg>
-              <span>Instagram</span>
-            </a>
-            <a href="https://youtube.com/@squargraph" target="_blank" rel="noopener noreferrer" class="social-pill" aria-label="YouTube">
-              <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
-              <span>YouTube</span>
-            </a>
-            <a href="https://x.com/squargraph" target="_blank" rel="noopener noreferrer" class="social-pill" aria-label="X (Twitter)">
-              <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-              <span>X (Twitter)</span>
-            </a>
-            <a href="https://linkedin.com/company/squargraph" target="_blank" rel="noopener noreferrer" class="social-pill" aria-label="LinkedIn">
-              <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
-              <span>LinkedIn</span>
-            </a>
-          </div>
-        </div>
-        </section>
-        <figure class="official-poster-figure">
-          <img
-            class="official-poster-image"
-            src="./assets/images/baribari-official-poster.webp"
-            alt="Official BARIBARI poster showing Samar before a shadowed house and a corridor scene."
-            width="1571"
-            height="2106"
-            fetchpriority="high"
-            decoding="async"
-          />
+        <figure class="axis-poster">
+          <img src="/assets/images/baribari-official-poster.webp" alt="Samar stands before a shadowed house and a dim corridor." width="1571" height="2106" fetchpriority="high" decoding="async">
+          <figcaption>Official BARIBARI poster</figcaption>
         </figure>
-      </section>
+      </div>
+    </section>
 
-      <!-- Film story -->
-      <section class="story-section" id="film" aria-labelledby="filmHeading">
-        <div class="story-heading">
-          <p class="section-eyebrow">The film · Episode 01</p>
-          <h2 id="filmHeading">A name remains after the dream.</h2>
-        </div>
-        <div class="story-copy">
-          <p>A vivid dream leaves Samar with one name: Baribari. By morning, the memory feels close, yet impossible to hold.</p>
-          <p>Was it only a dream, or a fragment of something real? The answer slips between what he remembers and what the morning cannot confirm.</p>
-          <blockquote>“Some dreams leave more questions than memories.”</blockquote>
-          <p class="story-close">BARIBARI is a psychological mystery about the fragile border between dreaming and waking.</p>
-        </div>
-      </section>
+    <section id="film" class="axis-shell axis-section axis-editorial" aria-labelledby="story-title">
+      <div>
+        <p class="axis-eyebrow">Psychological mystery</p>
+        <h2 id="story-title">A name remains after the dream.</h2>
+      </div>
+      <div class="axis-story">
+        <p>By morning, Samar can still remember the name Baribari. The rest of the dream feels close, yet impossible to hold.</p>
+        <p>Was it only a dream, or a fragment of something real? BARIBARI follows the question through a world where memory offers clues and withholds answers.</p>
+        <dl class="axis-credits">
+          <div><dt>Writer and director</dt><dd>Saurabh Sohan Singh</dd></div>
+          <div><dt>Scheduled premiere</dt><dd><time datetime="2026-10-27">27 October 2026</time></dd></div>
+        </dl>
+      </div>
+    </section>
 
-      <!-- AxisChronicle imprint -->
-      <section class="imprint-section" id="studio" aria-labelledby="studioHeading">
-        <div class="imprint-label">
-          <p class="section-eyebrow">The imprint</p>
+    <section id="studio" class="axis-imprint" aria-labelledby="imprint-title">
+      <div class="axis-shell axis-section axis-editorial">
+        <div>
+          <p class="axis-eyebrow">The imprint</p>
+          <h2 id="imprint-title">AxisChronicle</h2>
         </div>
-        <div class="imprint-copy">
-          <h2 id="studioHeading">Original stories, held with intention.</h2>
-          <p>AxisChronicle is the independent film and editorial imprint of SQUARGRAPH™. The studio was founded by filmmaker and brand strategist Saurabh Sohan Singh.</p>
-          <a class="imprint-link" href="https://squargraph.com" target="_blank" rel="noopener noreferrer">Visit SQUARGRAPH <span aria-hidden="true">↗</span></a>
+        <div class="axis-story">
+          <p>AxisChronicle is the independent film and editorial imprint of SQUARGRAPH™. It was founded by filmmaker and brand strategist Saurabh Sohan Singh.</p>
+          <a class="axis-text-link" href="https://squargraph.com/studio/">Meet the studio <span aria-hidden="true">↗</span></a>
         </div>
-      </section>
-
-    </div>
+      </div>
+    </section>
   </main>
 
-  <!-- AxisChronicle footer -->
-  <footer class="studio-signoff">
-    <div class="shell">
-      <div class="signoff-inner">
-        <div class="signoff-brand">
-          AXISCHRONICLE · SQUARGRAPH™ ARTHOUSE
+  <footer class="axis-footer">
+    <div class="axis-shell">
+      <div class="axis-footer-grid">
+        <div>
+          <a class="axis-brand" href="/" aria-label="AxisChronicle home">
+            <img src="/logo-g-v2.webp" alt="SQUARGRAPH™" width="247" height="28" loading="lazy">
+            <span>AxisChronicle</span>
+          </a>
+          <p>Original film and editorial work from New Delhi.</p>
+          <div class="axis-social" role="group" aria-label="SQUARGRAPH™ social profiles">
+            <a href="https://facebook.com/squargraphstudios" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><svg aria-hidden="true" focusable="false" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" /></svg></a>
+            <a href="https://instagram.com/squargraph" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><svg aria-hidden="true" focusable="false" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4z" /></svg></a>
+            <a href="https://linkedin.com/company/squargraph" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><svg aria-hidden="true" focusable="false" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" /></svg></a>
+            <a href="https://x.com/squargraph" target="_blank" rel="noopener noreferrer" aria-label="X"><svg aria-hidden="true" focusable="false" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg></a>
+            <a href="https://youtube.com/@squargraph" target="_blank" rel="noopener noreferrer" aria-label="YouTube"><svg aria-hidden="true" focusable="false" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" /></svg></a>
+            <a href="https://www.behance.net/squargraph/moodboards" target="_blank" rel="noopener noreferrer" aria-label="Behance"><svg width="19" height="19" fill="currentColor" viewBox="0 0 45 30" aria-hidden="true" focusable="false"><path d="M13.1 0c1.3 0 2.5.1 3.6.4 1.1.2 2 .6 2.8 1.1.8.5 1.4 1.2 1.8 2.1.4.9.6 2 .6 3.2 0 1.4-.3 2.6-1 3.5-.6.9-1.6 1.7-2.8 2.3 1.7.5 3 1.4 3.8 2.6.8 1.2 1.3 2.7 1.3 4.4 0 1.4-.3 2.6-.8 3.6s-1.3 1.9-2.2 2.5c-.9.6-2 1.1-3.2 1.4-1.2.3-2.4.5-3.6.5H0V0h13.1zm-.8 11.2c1.1 0 2-.3 2.7-.8.7-.5 1-1.4 1-2.5 0-.6-.1-1.2-.3-1.6-.2-.4-.5-.7-.9-1-.4-.2-.8-.4-1.3-.5-.5-.1-1-.1-1.6-.1H6.1v6.5h6.2zm.3 11.8c.6 0 1.2-.1 1.7-.2s1-.3 1.4-.6c.4-.3.7-.6 1-1.1.2-.5.4-1.1.4-1.8 0-1.4-.4-2.4-1.2-3.1-.8-.6-1.9-.9-3.2-.9H6.1V23h6.5zm19.3-.1c.8.8 2 1.2 3.6 1.2 1.1 0 2.1-.3 2.9-.8.8-.6 1.3-1.2 1.5-1.8h4.9c-.8 2.4-2 4.1-3.6 5.2-1.6 1-3.5 1.6-5.8 1.6-1.6 0-3-.3-4.3-.8-1.3-.5-2.3-1.2-3.2-2.2-.9-.9-1.6-2-2-3.3-.5-1.3-.7-2.7-.7-4.3 0-1.5.2-2.9.7-4.2.5-1.3 1.2-2.4 2.1-3.4.9-.9 2-1.7 3.2-2.2 1.3-.5 2.6-.8 4.2-.8 1.7 0 3.2.3 4.5 1 1.3.7 2.3 1.5 3.1 2.7.8 1.1 1.4 2.4 1.8 3.8.2 1.4.3 2.8.2 4.4H30.5c0 1.6.6 3.1 1.4 3.9zm6.3-10.5c-.7-.7-1.8-1.1-3.1-1.1-.9 0-1.6.2-2.2.5-.6.3-1 .7-1.4 1.1-.4.4-.6.9-.7 1.4-.1.5-.2.9-.2 1.3h9c-.2-1.5-.7-2.5-1.4-3.2zM29.4 3.8h11.2v2.7H29.4z" /></svg></a>
+          </div>
         </div>
-        <div class="signoff-credits">
-          Conceived, Written &amp; Directed by Saurabh Sohan Singh
-        </div>
-        <nav class="signoff-nav" aria-label="Footer navigation">
-          <a href="#film">The Film</a>
-          <a href="#studio">The Imprint</a>
+        <nav class="axis-footer-links" aria-label="Explore AxisChronicle">
+          <h2>Explore</h2>
+          <a href="#film">The film</a>
+          <a href="#studio">The imprint</a>
+          <a href="https://studio.squargraph.com/">SQUARGRAPH™ Studio</a>
         </nav>
-        <div class="signoff-meta">
-          <a href="https://facebook.com/squargraphstudios" target="_blank" rel="noopener noreferrer" aria-label="Facebook">FB</a>
-          <a href="https://instagram.com/squargraph" target="_blank" rel="noopener noreferrer" aria-label="Instagram">IG</a>
-          <a href="https://youtube.com/@squargraph" target="_blank" rel="noopener noreferrer" aria-label="YouTube">YT</a>
-          <a href="https://x.com/squargraph" target="_blank" rel="noopener noreferrer" aria-label="X">X</a>
-          <a href="https://squargraph.com" target="_blank" rel="noopener noreferrer">squargraph.com ↗</a>
-          <span>&copy; 2026 SQUARGRAPH™</span>
-        </div>
+        <nav class="axis-footer-links" aria-label="Policies">
+          <h2>Policies</h2>
+          <a href="https://squargraph.com/privacy-policy">Privacy Policy</a>
+          <a href="https://squargraph.com/terms-of-use">Terms of Use</a>
+          <a href="https://squargraph.com/refund-policy">Refund &amp; Cancellation Policy</a>
+          <a href="https://squargraph.com/ai-disclosure">AI Disclosure</a>
+        </nav>
+      </div>
+      <div class="axis-footer-legal">
+        <p>© 2026 SQUARGRAPH™. All rights reserved.</p>
+        <a href="mailto:squargraph@gmail.com">squargraph@gmail.com</a>
       </div>
     </div>
   </footer>
-
-  <!-- Modal 1: Calendar Invite -->
-  <div id="calendarModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="calModalTitle">
-    <div class="modal-box">
-      <button class="modal-close-btn" data-close="calendarModal" type="button" aria-label="Close dialog">&times;</button>
-      <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-green-bright); margin-bottom: 8px;">
-        Add to Calendar
-      </div>
-      <h3 id="calModalTitle" style="font-size: 22px; font-weight: 700; color: var(--text-hero); margin-bottom: 8px;">
-        BARIBARI Release
-      </h3>
-      <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 20px;">
-        27th October 2026 at 12:00 PM IST. Choose your calendar below to set an immediate reminder:
-      </p>
-
-      <div class="calendar-links-row">
-        <a id="btnGoogleCal" href="#" target="_blank" rel="noopener noreferrer" class="btn-cal-choice">
-          <span>Google Calendar ↗</span>
-        </a>
-        <button id="btnDownloadIcs" type="button" class="btn-cal-choice">
-          <span>Apple / Outlook (.ics) ↓</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Countdown and release reminder script -->
-  <script>
-    (function () {
-      'use strict';
-
-      // ── 1. Live Countdown Engine (Target: 27th Oct 2026, 12:00:00 PM IST) ──
-      // IST is UTC+05:30. 12:00 PM IST = 06:30 AM UTC on 2026-10-27
-      const targetTime = new Date('2026-10-27T12:00:00+05:30').getTime();
-
-      const elDays = document.getElementById('cntDays');
-      const elHours = document.getElementById('cntHours');
-      const elMins = document.getElementById('cntMins');
-      const elSecs = document.getElementById('cntSecs');
-
-      function updateCountdown() {
-        const now = Date.now();
-        const diff = Math.max(0, targetTime - now);
-
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-        const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        const secs = Math.floor((diff % (1000 * 60)) / 1000);
-
-        elDays.textContent = String(days).padStart(2, '0');
-        elHours.textContent = String(hours).padStart(2, '0');
-        elMins.textContent = String(mins).padStart(2, '0');
-        elSecs.textContent = String(secs).padStart(2, '0');
-      }
-
-      setInterval(updateCountdown, 1000);
-      updateCountdown();
-
-      // ── 2. Add to Calendar Helpers ──
-      const googleCalUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
-        '&text=' + encodeURIComponent('BARIBARI (Episode 1) — AxisChronicle release') +
-        '&dates=20261027T063000Z/20261027T073000Z' +
-        '&details=' + encodeURIComponent('BARIBARI Episode 1 releases on AxisChronicle. https://axischronicle.squargraph.com') +
-        '&location=' + encodeURIComponent('https://axischronicle.squargraph.com');
-
-      document.getElementById('btnGoogleCal').href = googleCalUrl;
-
-      document.getElementById('btnDownloadIcs').addEventListener('click', function () {
-        const icsContent = [
-          'BEGIN:VCALENDAR',
-          'VERSION:2.0',
-          'PRODID:-//SQUARGRAPH//AxisChronicle BARIBARI//EN',
-          'BEGIN:VEVENT',
-          'UID:baribari-release-20261027@squargraph.com',
-          'DTSTAMP:20261017T075000Z',
-          'DTSTART:20261027T063000Z',
-          'DTEND:20261027T073000Z',
-          'SUMMARY:BARIBARI (Episode 1) — AxisChronicle release',
-          'DESCRIPTION:BARIBARI Episode 1 releases on AxisChronicle. https://axischronicle.squargraph.com',
-          'URL:https://axischronicle.squargraph.com',
-          'LOCATION:https://axischronicle.squargraph.com',
-          'STATUS:CONFIRMED',
-          'END:VEVENT',
-          'END:VCALENDAR'
-        ].join('\r\n');
-
-        const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'baribari-release-27oct2026.ics';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      });
-
-      // ── 3. Modal Controllers ──
-      function setupModal(triggerId, modalId) {
-        const trigger = document.getElementById(triggerId);
-        const modal = document.getElementById(modalId);
-        if (!trigger || !modal) return;
-
-        trigger.addEventListener('click', () => {
-          modal.classList.add('is-open');
-          document.body.style.overflow = 'hidden';
-        });
-
-        modal.querySelectorAll('[data-close]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            modal.classList.remove('is-open');
-            document.body.style.overflow = '';
-          });
-        });
-
-        modal.addEventListener('click', (e) => {
-          if (e.target === modal) {
-            modal.classList.remove('is-open');
-            document.body.style.overflow = '';
-          }
-        });
-      }
-
-      setupModal('btnOpenCalendarModal', 'calendarModal');
-
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          document.querySelectorAll('.modal-overlay.is-open').forEach(m => {
-            m.classList.remove('is-open');
-            document.body.style.overflow = '';
-          });
-        }
-      });
-
-    })();
-  </script>
 </body>
 </html>
