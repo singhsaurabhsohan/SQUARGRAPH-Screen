@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f2ea">
+  <meta name="theme-color" content="#111713">
   <meta name="color-scheme" content="light dark">
   <title>SQUARGRAPH™ Screen</title>
   <meta name="description" content="Films, videos and playlists from AxisChronicle, Stargazing Lens and Verveaevum.">
@@ -17,169 +17,188 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="/favicon-g-v2.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
-  <script src="/assets/js/screen-theme.js?v=1"></script>
+  <script src="/assets/js/screen-theme.js?v=2"></script>
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=4">
-  <script type="module" src="/assets/js/screen.js?v=4"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=5">
+  <script type="module" src="/assets/js/screen.js?v=5"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="axis-header screen-header">
-    <div class="axis-shell axis-header-inner">
+    <div class="axis-shell screen-header-inner">
       <a class="axis-brand" href="/" aria-label="SQUARGRAPH™ Screen home">
         <img src="/logo-g-v2.webp" alt="SQUARGRAPH™" width="247" height="28">
         <span>Screen</span>
       </a>
-      <nav class="axis-nav screen-nav" aria-label="Primary">
-        <a href="#channels">Channels</a>
-        <a class="screen-parent-link" href="https://squargraph.com/">SQUARGRAPH™ <span aria-hidden="true">↗</span></a>
-        <button class="screen-theme" type="button" data-screen-theme hidden>Dark theme</button>
+      <nav class="screen-nav" aria-label="Primary">
+        <a class="screen-nav-link" href="#channels">Channels</a>
       </nav>
+      <div class="screen-header-actions">
+        <button class="screen-icon-button screen-search-toggle" type="button" data-screen-search hidden aria-label="Search Screen"><span aria-hidden="true"></span></button>
+        <button class="screen-icon-button screen-theme" type="button" data-screen-theme hidden aria-label="Light theme"><span aria-hidden="true"></span></button>
+      </div>
     </div>
   </header>
-  <main id="main">
-    <section class="screen-hero" aria-labelledby="screen-title" data-screen-showcase>
-      <div class="axis-shell screen-hero-inner">
+  <main id="main" class="screen-main">
+    <section class="screen-hero axis-shell" aria-labelledby="screen-title" data-screen-showcase>
+      <h1 id="screen-title" class="screen-visually-hidden">SQUARGRAPH™ Screen</h1>
+      <div class="screen-hero-inner">
+        <figure class="screen-hero-visual" aria-hidden="true">
+          <img src="/assets/images/screen-hero.webp" alt="" width="1440" height="960" fetchpriority="high" decoding="async">
+          <img class="screen-showcase-poster" data-showcase-poster alt="" width="1280" height="720" decoding="async" hidden>
+        </figure>
         <div class="screen-hero-copy">
-          <h1 id="screen-title">SQUARGRAPH™<br> <span>Screen</span></h1>
           <div data-showcase-intro>
-            <p class="axis-lead">Films, videos and playlists from AxisChronicle, Stargazing Lens and Verveaevum.</p>
-            <a href="#channels" class="axis-button axis-button--primary">Browse channels <span aria-hidden="true">↓</span></a>
+            <h2>Explore Screen</h2>
+            <p>Films, videos and playlists from three SQUARGRAPH™ channels.</p>
+            <a href="#channels" class="screen-button screen-button--primary">Browse channels <span aria-hidden="true">↓</span></a>
           </div>
-          <div class="screen-showcase-copy" data-showcase-content hidden>
+          <div data-showcase-content hidden>
             <p class="screen-showcase-meta" data-showcase-meta></p>
             <h2 data-showcase-title></h2>
             <p class="screen-showcase-description" data-showcase-description hidden></p>
             <div class="screen-showcase-actions">
-              <button class="axis-button axis-button--primary screen-watch-button" type="button" data-showcase-play>Watch</button>
-              <a href="#channels" class="axis-button axis-button--outline">Browse channels <span aria-hidden="true">↓</span></a>
+              <button class="screen-button screen-button--primary screen-watch-button" type="button" data-showcase-play>Watch</button>
+              <a href="#channels" class="screen-button screen-button--outline">Browse channels</a>
             </div>
           </div>
         </div>
-        <figure class="screen-hero-visual">
-          <img src="/assets/images/screen-hero.webp" alt="A film reel, contact sheets and a print of the night sky on a dark green table" width="1440" height="960" fetchpriority="high" decoding="async">
-          <img class="screen-showcase-poster" data-showcase-poster alt="" width="1280" height="720" decoding="async" hidden>
-        </figure>
       </div>
     </section>
-    <div class="screen-directory" id="channels">
-      <div class="axis-shell screen-directory-inner">
-        <h2>Channels</h2>
-        <nav class="screen-channel-index" aria-label="Jump to a channel">
-          <a href="#axis-chronicle">AxisChronicle</a>
-          <a href="#stargazing-lens">Stargazing Lens</a>
-          <a href="#verveaevum">Verveaevum</a>
-        </nav>
-      </div>
-    </div>
-    <section class="screen-channel axis-shell" id="axis-chronicle" aria-labelledby="axis-chronicle-title" data-screen-profile="axis-chronicle">
+    <section class="screen-directory axis-shell" id="channels" aria-labelledby="channels-label">
+      <h2 id="channels-label">Channels</h2>
+      <nav class="screen-channel-index" aria-label="Jump to a channel">
+        <a href="#axis-chronicle" data-directory-channel="axis-chronicle">
+          <span class="screen-avatar screen-directory-avatar" data-directory-avatar aria-hidden="true"><span>AC</span><img alt="" width="30" height="30" hidden></span>
+          <span data-directory-name>AxisChronicle</span><span class="screen-directory-arrow" aria-hidden="true">↓</span>
+        </a>
+        <a href="#stargazing-lens" data-directory-channel="stargazing-lens">
+          <span class="screen-avatar screen-directory-avatar" data-directory-avatar aria-hidden="true"><span>SL</span><img alt="" width="30" height="30" hidden></span>
+          <span data-directory-name>Stargazing Lens</span><span class="screen-directory-arrow" aria-hidden="true">↓</span>
+        </a>
+        <a href="#verveaevum" data-directory-channel="verveaevum">
+          <span class="screen-avatar screen-directory-avatar" data-directory-avatar aria-hidden="true"><span>V</span><img alt="" width="30" height="30" hidden></span>
+          <span data-directory-name>Verveaevum</span><span class="screen-directory-arrow" aria-hidden="true">↓</span>
+        </a>
+      </nav>
+    </section>
+    <section class="axis-shell screen-channel" id="axis-chronicle" aria-labelledby="axis-chronicle-title" data-screen-profile="axis-chronicle">
       <header class="screen-profile">
-        <div class="screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>AC</span><img alt="" width="120" height="120" loading="lazy" hidden></div>
+        <div class="screen-avatar screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>AC</span><img alt="" width="72" height="72" loading="lazy" hidden></div>
         <div class="screen-profile-copy">
-          <p class="screen-handle" data-profile-handle>@Axis.Chronicle</p>
           <h2 id="axis-chronicle-title" data-profile-title>AxisChronicle</h2>
+          <p class="screen-handle" data-profile-handle>@Axis.Chronicle</p>
+        </div>
+        <a class="screen-button screen-button--outline screen-channel-view" href="/axis-chronicle/">View channel <span aria-hidden="true">↗</span></a>
+        <details class="screen-about">
+          <summary>About <span class="screen-visually-hidden">AxisChronicle</span></summary>
           <p class="screen-profile-about" data-profile-about hidden></p>
-          <div class="screen-channel-actions">
-            <a class="axis-button axis-button--primary" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A">Open on YouTube <span aria-hidden="true">↗</span></a>
-            <a class="axis-button axis-button--outline" href="/axis-chronicle/">Channel page <span aria-hidden="true">↗</span></a>
-          </div>
           <div class="screen-profile-links">
+            <a class="screen-source" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A">YouTube channel <span aria-hidden="true">↗</span></a>
             <a class="screen-source" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/about">About on YouTube <span aria-hidden="true">↗</span></a>
             <a class="screen-source" href="https://www.instagram.com/axischronicle/">Instagram <span aria-hidden="true">↗</span></a>
             <span data-profile-links hidden></span>
           </div>
-        </div>
+        </details>
       </header>
-      <section id="axis-chronicle-videos" class="screen-media" aria-labelledby="axis-chronicle-videos-heading" data-screen-channel="axis-chronicle" data-screen-field="videos">
-        <div class="screen-section-heading">
-          <h3 id="axis-chronicle-videos-heading">Latest videos</h3>
-          <a class="screen-source" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/videos">View videos on YouTube <span aria-hidden="true">↗</span></a>
-        </div>
-        <p class="screen-status" data-screen-status role="status">Checking YouTube for videos…</p>
-        <div class="screen-shelf" data-screen-results></div>
-        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
-      </section>
-      <section id="axis-chronicle-playlists" class="screen-media" aria-labelledby="axis-chronicle-playlists-heading" data-screen-channel="axis-chronicle" data-screen-field="playlists">
-        <div class="screen-section-heading">
-          <h3 id="axis-chronicle-playlists-heading">Playlists</h3>
-          <a class="screen-source" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/playlists">View playlists on YouTube <span aria-hidden="true">↗</span></a>
-        </div>
-        <p class="screen-status" data-screen-status role="status">Checking YouTube for playlists…</p>
-        <div class="screen-shelf" data-screen-results></div>
-        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
-      </section>
-    </section>
-    <section class="screen-channel axis-shell" id="stargazing-lens" aria-labelledby="stargazing-lens-title" data-screen-profile="stargazing-lens">
-      <header class="screen-profile">
-        <div class="screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>SL</span><img alt="" width="120" height="120" loading="lazy" hidden></div>
-        <div class="screen-profile-copy">
-          <p class="screen-handle" data-profile-handle>@StargazingLens</p>
-          <h2 id="stargazing-lens-title" data-profile-title>Stargazing Lens</h2>
-          <p class="screen-profile-about" data-profile-about hidden></p>
-          <div class="screen-channel-actions">
-            <a class="axis-button axis-button--primary" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA">Open on YouTube <span aria-hidden="true">↗</span></a>
-            <a class="axis-button axis-button--outline" href="/stargazing-lens/">Channel page <span aria-hidden="true">↗</span></a>
+      <div class="screen-media-stack">
+        <section id="axis-chronicle-videos" class="screen-media" aria-labelledby="axis-chronicle-videos-heading" data-screen-channel="axis-chronicle" data-screen-field="videos">
+          <div class="screen-section-heading">
+            <h3 id="axis-chronicle-videos-heading">Latest videos</h3>
+            <a class="screen-source screen-shelf-source" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/videos" aria-label="View videos on YouTube">YouTube <span aria-hidden="true">↗</span></a>
           </div>
+          <p class="screen-status" data-screen-status role="status">Loading videos…</p>
+          <div class="screen-shelf" data-screen-results></div>
+          <noscript><p>Open YouTube to browse this channel’s videos.</p></noscript>
+        </section>
+        <section id="axis-chronicle-playlists" class="screen-media" aria-labelledby="axis-chronicle-playlists-heading" data-screen-channel="axis-chronicle" data-screen-field="playlists">
+          <div class="screen-section-heading">
+            <h3 id="axis-chronicle-playlists-heading">Playlists</h3>
+            <a class="screen-source screen-shelf-source" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/playlists" aria-label="View playlists on YouTube">YouTube <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="screen-status" data-screen-status role="status">Loading playlists…</p>
+          <div class="screen-shelf" data-screen-results></div>
+          <noscript><p>Open YouTube to browse this channel’s playlists.</p></noscript>
+        </section>
+      </div>
+    </section>
+    <section class="axis-shell screen-channel" id="stargazing-lens" aria-labelledby="stargazing-lens-title" data-screen-profile="stargazing-lens">
+      <header class="screen-profile">
+        <div class="screen-avatar screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>SL</span><img alt="" width="72" height="72" loading="lazy" hidden></div>
+        <div class="screen-profile-copy">
+          <h2 id="stargazing-lens-title" data-profile-title>Stargazing Lens</h2>
+          <p class="screen-handle" data-profile-handle>@StargazingLens</p>
+        </div>
+        <a class="screen-button screen-button--outline screen-channel-view" href="/stargazing-lens/">View channel <span aria-hidden="true">↗</span></a>
+        <details class="screen-about">
+          <summary>About <span class="screen-visually-hidden">Stargazing Lens</span></summary>
+          <p class="screen-profile-about" data-profile-about hidden></p>
           <div class="screen-profile-links">
+            <a class="screen-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA">YouTube channel <span aria-hidden="true">↗</span></a>
             <a class="screen-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/about">About on YouTube <span aria-hidden="true">↗</span></a>
             <span data-profile-links hidden></span>
           </div>
-        </div>
+        </details>
       </header>
-      <section id="stargazing-lens-videos" class="screen-media" aria-labelledby="stargazing-lens-videos-heading" data-screen-channel="stargazing-lens" data-screen-field="videos">
-        <div class="screen-section-heading">
-          <h3 id="stargazing-lens-videos-heading">Latest videos</h3>
-          <a class="screen-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/videos">View videos on YouTube <span aria-hidden="true">↗</span></a>
-        </div>
-        <p class="screen-status" data-screen-status role="status">Checking YouTube for videos…</p>
-        <div class="screen-shelf" data-screen-results></div>
-        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
-      </section>
-      <section id="stargazing-lens-playlists" class="screen-media" aria-labelledby="stargazing-lens-playlists-heading" data-screen-channel="stargazing-lens" data-screen-field="playlists">
-        <div class="screen-section-heading">
-          <h3 id="stargazing-lens-playlists-heading">Playlists</h3>
-          <a class="screen-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/playlists">View playlists on YouTube <span aria-hidden="true">↗</span></a>
-        </div>
-        <p class="screen-status" data-screen-status role="status">Checking YouTube for playlists…</p>
-        <div class="screen-shelf" data-screen-results></div>
-        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
-      </section>
-    </section>
-    <section class="screen-channel axis-shell" id="verveaevum" aria-labelledby="verveaevum-title" data-screen-profile="verveaevum">
-      <header class="screen-profile">
-        <div class="screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>V</span><img alt="" width="120" height="120" loading="lazy" hidden></div>
-        <div class="screen-profile-copy">
-          <p class="screen-handle" data-profile-handle>@theverveaevum</p>
-          <h2 id="verveaevum-title" data-profile-title>Verveaevum</h2>
-          <p class="screen-profile-about" data-profile-about hidden></p>
-          <div class="screen-channel-actions">
-            <a class="axis-button axis-button--primary" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag">Open on YouTube <span aria-hidden="true">↗</span></a>
-            <a class="axis-button axis-button--outline" href="/verveaevum/">Channel page <span aria-hidden="true">↗</span></a>
+      <div class="screen-media-stack">
+        <section id="stargazing-lens-videos" class="screen-media" aria-labelledby="stargazing-lens-videos-heading" data-screen-channel="stargazing-lens" data-screen-field="videos">
+          <div class="screen-section-heading">
+            <h3 id="stargazing-lens-videos-heading">Latest videos</h3>
+            <a class="screen-source screen-shelf-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/videos" aria-label="View videos on YouTube">YouTube <span aria-hidden="true">↗</span></a>
           </div>
+          <p class="screen-status" data-screen-status role="status">Loading videos…</p>
+          <div class="screen-shelf" data-screen-results></div>
+          <noscript><p>Open YouTube to browse this channel’s videos.</p></noscript>
+        </section>
+        <section id="stargazing-lens-playlists" class="screen-media" aria-labelledby="stargazing-lens-playlists-heading" data-screen-channel="stargazing-lens" data-screen-field="playlists">
+          <div class="screen-section-heading">
+            <h3 id="stargazing-lens-playlists-heading">Playlists</h3>
+            <a class="screen-source screen-shelf-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/playlists" aria-label="View playlists on YouTube">YouTube <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="screen-status" data-screen-status role="status">Loading playlists…</p>
+          <div class="screen-shelf" data-screen-results></div>
+          <noscript><p>Open YouTube to browse this channel’s playlists.</p></noscript>
+        </section>
+      </div>
+    </section>
+    <section class="axis-shell screen-channel" id="verveaevum" aria-labelledby="verveaevum-title" data-screen-profile="verveaevum">
+      <header class="screen-profile">
+        <div class="screen-avatar screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>V</span><img alt="" width="72" height="72" loading="lazy" hidden></div>
+        <div class="screen-profile-copy">
+          <h2 id="verveaevum-title" data-profile-title>Verveaevum</h2>
+          <p class="screen-handle" data-profile-handle>@theverveaevum</p>
+        </div>
+        <a class="screen-button screen-button--outline screen-channel-view" href="/verveaevum/">View channel <span aria-hidden="true">↗</span></a>
+        <details class="screen-about">
+          <summary>About <span class="screen-visually-hidden">Verveaevum</span></summary>
+          <p class="screen-profile-about" data-profile-about hidden></p>
           <div class="screen-profile-links">
+            <a class="screen-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag">YouTube channel <span aria-hidden="true">↗</span></a>
             <a class="screen-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/about">About on YouTube <span aria-hidden="true">↗</span></a>
             <span data-profile-links hidden></span>
           </div>
-        </div>
+        </details>
       </header>
-      <section id="verveaevum-videos" class="screen-media" aria-labelledby="verveaevum-videos-heading" data-screen-channel="verveaevum" data-screen-field="videos">
-        <div class="screen-section-heading">
-          <h3 id="verveaevum-videos-heading">Latest videos</h3>
-          <a class="screen-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/videos">View videos on YouTube <span aria-hidden="true">↗</span></a>
-        </div>
-        <p class="screen-status" data-screen-status role="status">Checking YouTube for videos…</p>
-        <div class="screen-shelf" data-screen-results></div>
-        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
-      </section>
-      <section id="verveaevum-playlists" class="screen-media" aria-labelledby="verveaevum-playlists-heading" data-screen-channel="verveaevum" data-screen-field="playlists">
-        <div class="screen-section-heading">
-          <h3 id="verveaevum-playlists-heading">Playlists</h3>
-          <a class="screen-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/playlists">View playlists on YouTube <span aria-hidden="true">↗</span></a>
-        </div>
-        <p class="screen-status" data-screen-status role="status">Checking YouTube for playlists…</p>
-        <div class="screen-shelf" data-screen-results></div>
-        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
-      </section>
+      <div class="screen-media-stack">
+        <section id="verveaevum-videos" class="screen-media" aria-labelledby="verveaevum-videos-heading" data-screen-channel="verveaevum" data-screen-field="videos">
+          <div class="screen-section-heading">
+            <h3 id="verveaevum-videos-heading">Latest videos</h3>
+            <a class="screen-source screen-shelf-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/videos" aria-label="View videos on YouTube">YouTube <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="screen-status" data-screen-status role="status">Loading videos…</p>
+          <div class="screen-shelf" data-screen-results></div>
+          <noscript><p>Open YouTube to browse this channel’s videos.</p></noscript>
+        </section>
+        <section id="verveaevum-playlists" class="screen-media" aria-labelledby="verveaevum-playlists-heading" data-screen-channel="verveaevum" data-screen-field="playlists">
+          <div class="screen-section-heading">
+            <h3 id="verveaevum-playlists-heading">Playlists</h3>
+            <a class="screen-source screen-shelf-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/playlists" aria-label="View playlists on YouTube">YouTube <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="screen-status" data-screen-status role="status">Loading playlists…</p>
+          <div class="screen-shelf" data-screen-results></div>
+          <noscript><p>Open YouTube to browse this channel’s playlists.</p></noscript>
+        </section>
+      </div>
     </section>
   </main>
   <footer class="axis-footer screen-footer">
@@ -204,6 +223,7 @@
           <a href="https://squargraph.com/terms-of-use">Terms of Use</a>
           <a href="https://squargraph.com/refund-policy">Refund &amp; Cancellation Policy</a>
           <a href="https://squargraph.com/ai-disclosure">AI Disclosure</a>
+          <a href="https://squargraph.com/">SQUARGRAPH™ <span aria-hidden="true">↗</span></a>
         </nav>
       </div>
       <div class="axis-footer-legal">
@@ -212,5 +232,17 @@
       </div>
     </div>
   </footer>
+  <dialog class="screen-search-dialog" data-search-dialog aria-labelledby="screen-search-title">
+    <div class="screen-dialog-heading">
+      <h2 id="screen-search-title">Search Screen</h2>
+      <form method="dialog"><button class="screen-icon-button screen-dialog-close" type="submit" aria-label="Close search">×</button></form>
+    </div>
+    <div class="screen-search-body">
+      <label class="screen-visually-hidden" for="screen-search-input">Search videos, playlists or channels</label>
+      <input id="screen-search-input" type="search" placeholder="Search videos, playlists or channels" data-search-input autocomplete="off" autofocus>
+      <p class="screen-status" data-search-status role="status" hidden></p>
+      <ul class="screen-search-results" data-search-results></ul>
+    </div>
+  </dialog>
 </body>
 </html>

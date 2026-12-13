@@ -1,11 +1,13 @@
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
+const directoryLinks = [...document.querySelectorAll('[data-directory-channel]')];
 const showcase = document.querySelector('[data-screen-showcase]');
 const numbers = new Intl.NumberFormat(document.documentElement.lang);
 const dates = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
 const refreshDelay = 5 * 60 * 1000;
 const yt = 'https://www.youtube.com';
 const videoId = /^[\w-]{11}$/;
+const playlistId = /^[\w-]{10,100}$/;
 let requestInProgress = false;
 let lastRefresh = 0;
 let player;
@@ -40,9 +42,10 @@ function showPlayer(item, type, source, trigger) {
   const header = element('div', 'screen-player-header');
   const title = element('h2', '', item.title);
   title.id = 'screen-player-title';
-  const close = element('button', 'screen-player-close', 'Close');
+  const close = element('button', 'screen-icon-button screen-dialog-close', '×');
   close.type = 'button';
   close.autofocus = true;
+  close.setAttribute('aria-label', 'Close player');
   close.addEventListener('click', () => player.close());
   header.append(title, close);
   const embed = element('iframe', 'screen-player-frame');
@@ -51,7 +54,7 @@ function showPlayer(item, type, source, trigger) {
   embed.referrerPolicy = 'strict-origin-when-cross-origin';
   embed.allow = 'encrypted-media; picture-in-picture; fullscreen';
   embed.allowFullscreen = true;
-  player.replaceChildren(header, embed, externalLink('Watch on YouTube ↗', source, 'screen-player-source'));
+  player.replaceChildren(header, embed, externalLink('Open on YouTube ↗', source, 'screen-player-source'));
   player.showModal();
 }
 
@@ -146,8 +149,8 @@ function setupShelf(section) {
   const label = section.querySelector('.screen-section-heading h2, .screen-section-heading h3');
   const field = section.dataset.screenField;
   const controls = element('div', 'screen-shelf-controls');
-  const previous = element('button', 'screen-shelf-arrow', '←');
-  const next = element('button', 'screen-shelf-arrow', '→');
+  const previous = element('button', 'screen-icon-button screen-shelf-arrow', '←');
+  const next = element('button', 'screen-icon-button screen-shelf-arrow', '→');
   shelf.id = `${section.id}-items`;
   shelf.setAttribute('role', 'group');
   shelf.setAttribute('aria-labelledby', label.id);
@@ -185,6 +188,18 @@ function safeHttps(value) {
   return null;
 }
 
+function updateAvatar(container, source) {
+  const avatar = container.querySelector('img');
+  const fallback = avatar.previousElementSibling;
+  const image = safeHttps(source);
+  if (!image || avatar.src === image) return;
+  avatar.onload = () => { fallback.hidden = true; };
+  avatar.onerror = () => { avatar.hidden = true; fallback.hidden = false; };
+  fallback.hidden = false;
+  avatar.hidden = false;
+  avatar.src = image;
+}
+
 function renderProfile(section, channel) {
   if (!channel?.profile) return;
   const { profile } = channel;
@@ -197,16 +212,7 @@ function renderProfile(section, channel) {
   if (about.textContent !== description) about.textContent = description;
   about.hidden = !description;
 
-  const avatar = section.querySelector('[data-profile-avatar] img');
-  const fallback = avatar.previousElementSibling;
-  const image = safeHttps(profile.avatar);
-  if (image && avatar.src !== image) {
-    avatar.onload = () => { fallback.hidden = true; };
-    avatar.onerror = () => { avatar.hidden = true; fallback.hidden = false; };
-    fallback.hidden = false;
-    avatar.hidden = false;
-    avatar.src = image;
-  }
+  updateAvatar(section.querySelector('[data-profile-avatar]'), profile.avatar);
 
   const list = section.querySelector('[data-profile-links]');
   const used = new Set([...list.parentElement.querySelectorAll('a')]
@@ -225,10 +231,127 @@ function renderProfile(section, channel) {
   }
 }
 
+function markCurrentChannel() {
+  for (const link of directoryLinks) {
+    if (link.hash === location.hash) {
+      link.setAttribute('aria-current', 'location');
+      link.setAttribute('data-current', '');
+    } else {
+      link.removeAttribute('aria-current');
+      link.removeAttribute('data-current');
+    }
+  }
+}
+
+addEventListener('hashchange', markCurrentChannel);
+markCurrentChannel();
+
+function renderDirectory(channels) {
+  for (const link of directoryLinks) {
+    const channel = channels.find(entry => entry.slug === link.dataset.directoryChannel);
+    if (!channel?.profile) continue;
+    const label = link.querySelector('[data-directory-name]');
+    if (channel.profile.name) label.textContent = channel.profile.name;
+    updateAvatar(link.querySelector('[data-directory-avatar]'), channel.profile.avatar);
+  }
+}
+
+function searchTerm(value) {
+  return value.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+}
+
+function buildSearchEntries(channels) {
+  const matches = [];
+  for (const channel of channels) {
+    const name = channel.profile?.name || channel.name;
+    if (!name || !/^[a-z0-9-]+$/.test(channel.slug)) continue;
+    matches.push({ title: name, label: 'Channel', url: `/${channel.slug}/` });
+    for (const [field, id, label, path] of [['videos', videoId, 'Video', 'watch?v='], ['playlists', playlistId, 'Playlist', 'playlist?list=']]) {
+      for (const item of (channel[field] ?? [])) {
+        if (!id.test(item.id) || typeof item.title !== 'string') continue;
+        matches.push({ title: item.title, label: `${name} · ${label}`, item, field, url: `${yt}/${path}${item.id}` });
+      }
+    }
+  }
+  return matches;
+}
+
+function setupSearch() {
+  const toggle = document.querySelector('[data-screen-search]');
+  const dialog = document.querySelector('[data-search-dialog]');
+  if (!toggle || !dialog) return () => {};
+  const input = dialog.querySelector('[data-search-input]');
+  const list = dialog.querySelector('[data-search-results]');
+  const status = dialog.querySelector('[data-search-status]');
+  let entries = [];
+  let loaded = false;
+  let unavailable = false;
+
+  function renderResults() {
+    const query = searchTerm(input.value);
+    list.replaceChildren();
+    status.hidden = !query;
+    if (!query) return;
+    if (!loaded) {
+      status.textContent = unavailable ? 'The catalogue is temporarily unavailable.' : 'Loading the catalogue…';
+      return;
+    }
+    const terms = query.split(/\s+/);
+    const results = entries.filter(entry => {
+      const text = searchTerm(`${entry.title} ${entry.label}`);
+      return terms.every(term => text.includes(term));
+    });
+    if (!results.length) {
+      status.textContent = 'No titles match your search.';
+      return;
+    }
+    const visible = results.slice(0, 30);
+    status.textContent = visible.length < results.length ? `Showing ${visible.length} of ${results.length} results.`
+      : `${results.length} ${results.length === 1 ? 'result' : 'results'}`;
+    const nodes = visible.map(entry => {
+      const wrapper = element('li');
+      const canPlay = entry.item && entry.item.embeddable !== false;
+      const button = element(canPlay ? 'button' : 'a', 'screen-search-result');
+      if (canPlay) {
+        button.type = 'button';
+        button.addEventListener('click', () => {
+          dialog.close();
+          showPlayer(entry.item, entry.field, entry.url, toggle);
+        });
+      } else {
+        button.href = entry.url;
+      }
+      button.append(element('span', '', entry.title), element('small', '', entry.label));
+      wrapper.append(button);
+      return wrapper;
+    });
+    list.replaceChildren(...nodes);
+  }
+
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    renderResults();
+    dialog.showModal();
+    input.focus();
+  });
+  input.addEventListener('input', renderResults);
+  dialog.addEventListener('close', () => { if (!player?.open) toggle.focus(); });
+  return channels => {
+    unavailable = !channels;
+    if (channels) {
+      entries = buildSearchEntries(channels);
+      loaded = true;
+    }
+    if (dialog.open && !list.contains(document.activeElement)) renderResults();
+  };
+}
+
+const updateSearch = setupSearch();
+
 function render(section, channels) {
   const { screenChannel, screenField: field } = section.dataset;
   const source = channels.find(channel => channel.slug === screenChannel);
-  const idPattern = field === 'videos' ? videoId : /^[\w-]{10,100}$/;
+  const idPattern = field === 'videos' ? videoId : playlistId;
   const items = (source?.[field] ?? []).filter(item => idPattern.test(item.id) && typeof item.title === 'string');
   if (field === 'videos') items.sort((first, second) => (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0));
   const status = section.querySelector('[data-screen-status]');
@@ -244,7 +367,8 @@ function render(section, channels) {
   }
   const message = unavailable
     ? `${content.length ? 'Some updates are delayed.' : 'This feed is temporarily unavailable.'} Open the channel on YouTube for the latest.`
-    : content.length ? '' : `No public ${field} yet. New ${field} will appear here automatically.`;
+    : content.length ? '' : `No public ${field} yet`;
+  section.toggleAttribute('data-media-empty', !unavailable && content.length === 0);
   if (status.textContent !== message) status.textContent = message;
   status.hidden = !message;
 }
@@ -258,6 +382,8 @@ async function refresh() {
     if (!response.ok) throw new Error('Feed unavailable');
     const { channels } = await response.json();
     renderShowcase(channels);
+    renderDirectory(channels);
+    updateSearch(channels);
     sections.forEach(section => render(section, channels));
     profileSections.forEach(section => renderProfile(section, channels.find(channel => channel.slug === section.dataset.screenProfile)));
     for (const link of document.querySelectorAll('[data-channel-analytics]')) {
@@ -265,6 +391,7 @@ async function refresh() {
       if (/^UC[\w-]{22}$/.test(channel?.id ?? '')) link.href = `https://studio.youtube.com/channel/${channel.id}/analytics`;
     }
   } catch {
+    updateSearch(null);
     for (const section of sections) {
       const status = section.querySelector('[data-screen-status]');
       status.textContent = 'This feed is temporarily unavailable. Open the channel on YouTube for the latest.';

@@ -1,16 +1,21 @@
 (() => {
   const root = document.documentElement;
-  const preference = matchMedia('(prefers-color-scheme: dark)');
   const storageKey = 'sqg-screen-theme';
   let selection;
   try { selection = localStorage.getItem(storageKey); } catch {}
-  const getTheme = () => ['dark', 'light'].includes(selection) ? selection : preference.matches ? 'dark' : 'light';
+  const getTheme = () => selection === 'light' ? 'light' : 'dark';
   let control;
   function apply() {
     const theme = getTheme();
     root.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#171d18' : '#f5f2ea');
-    if (control) control.textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#111713' : '#f6f7f3');
+    if (control) {
+      const label = theme === 'dark' ? 'Light theme' : 'Dark theme';
+      control.setAttribute('aria-label', label);
+      control.title = label;
+      if (control.firstElementChild) control.firstElementChild.textContent = theme === 'dark' ? '☼' : '☾';
+      else control.textContent = label;
+    }
   }
   apply();
   document.addEventListener('DOMContentLoaded', () => {
@@ -24,5 +29,4 @@
       apply();
     });
   });
-  preference.addEventListener('change', apply);
 })();

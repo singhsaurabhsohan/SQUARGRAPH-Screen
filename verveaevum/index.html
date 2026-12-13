@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f2ea">
+  <meta name="theme-color" content="#111713">
   <meta name="color-scheme" content="light dark">
   <title>Verveaevum | SQUARGRAPH™ Screen</title>
   <meta name="description" content="Watch the latest Verveaevum videos and playlists on SQUARGRAPH™ Screen.">
@@ -17,62 +17,67 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="/favicon-g-v2.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
-  <script src="/assets/js/screen-theme.js?v=1"></script>
+  <script src="/assets/js/screen-theme.js?v=2"></script>
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=4">
-  <script type="module" src="/assets/js/screen.js?v=4"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=5">
+  <script type="module" src="/assets/js/screen.js?v=5"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="axis-header screen-header">
-    <div class="axis-shell axis-header-inner">
+    <div class="axis-shell screen-header-inner">
       <a class="axis-brand" href="/" aria-label="SQUARGRAPH™ Screen home">
         <img src="/logo-g-v2.webp" alt="SQUARGRAPH™" width="247" height="28">
         <span>Screen</span>
       </a>
-      <nav class="axis-nav screen-nav" aria-label="Primary">
-        <a href="/#channels">All channels</a>
-        <a class="screen-parent-link" href="https://squargraph.com/">SQUARGRAPH™ <span aria-hidden="true">↗</span></a>
-        <button class="screen-theme" type="button" data-screen-theme hidden>Dark theme</button>
+      <nav class="screen-nav" aria-label="Primary">
+        <a class="screen-nav-link" href="/#channels">Channels</a>
       </nav>
+      <div class="screen-header-actions">
+        <button class="screen-icon-button screen-search-toggle" type="button" data-screen-search hidden aria-label="Search Screen"><span aria-hidden="true"></span></button>
+        <button class="screen-icon-button screen-theme" type="button" data-screen-theme hidden aria-label="Light theme"><span aria-hidden="true"></span></button>
+      </div>
     </div>
   </header>
-  <main id="main">
-    <section class="screen-channel axis-shell screen-channel--page" id="verveaevum" aria-labelledby="verveaevum-title" data-screen-profile="verveaevum">
+  <main id="main" class="screen-main">
+    <section class="axis-shell screen-channel screen-channel--page" id="verveaevum" aria-labelledby="verveaevum-title" data-screen-profile="verveaevum">
       <header class="screen-profile">
-        <div class="screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>V</span><img alt="" width="120" height="120" loading="lazy" hidden></div>
+        <div class="screen-avatar screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>V</span><img alt="" width="72" height="72" loading="lazy" hidden></div>
         <div class="screen-profile-copy">
-          <p class="screen-handle" data-profile-handle>@theverveaevum</p>
           <h1 id="verveaevum-title" data-profile-title>Verveaevum</h1>
+          <p class="screen-handle" data-profile-handle>@theverveaevum</p>
+        </div>
+        <a class="screen-button screen-button--outline screen-channel-view" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag">Open on YouTube <span aria-hidden="true">↗</span></a>
+        <details class="screen-about" open>
+          <summary>About <span class="screen-visually-hidden">Verveaevum</span></summary>
           <p class="screen-profile-about" data-profile-about hidden></p>
-          <div class="screen-channel-actions">
-            <a class="axis-button axis-button--primary" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag">Open on YouTube <span aria-hidden="true">↗</span></a>
-          </div>
           <div class="screen-profile-links">
             <a class="screen-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/about">About on YouTube <span aria-hidden="true">↗</span></a>
-            <a class="screen-source" data-channel-analytics="verveaevum" href="https://studio.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/analytics">YouTube Studio <span aria-hidden="true">↗</span></a>
-            <span data-profile-links></span>
+            <a class="screen-source" href="https://studio.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/analytics" data-channel-analytics="verveaevum">YouTube Studio <span aria-hidden="true">↗</span></a>
+            <span data-profile-links hidden></span>
           </div>
-        </div>
+        </details>
       </header>
-      <section id="videos" class="screen-media" aria-labelledby="videos-heading" data-screen-channel="verveaevum" data-screen-field="videos">
-        <div class="screen-section-heading">
-          <h2 id="videos-heading">Latest videos</h2>
-          <a class="screen-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/videos">View videos on YouTube <span aria-hidden="true">↗</span></a>
-        </div>
-        <p class="screen-status" data-screen-status role="status">Checking YouTube for videos…</p>
-        <div class="screen-shelf" data-screen-results></div>
-        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
-      </section>
-      <section id="playlists" class="screen-media" aria-labelledby="playlists-heading" data-screen-channel="verveaevum" data-screen-field="playlists">
-        <div class="screen-section-heading">
-          <h2 id="playlists-heading">Playlists</h2>
-          <a class="screen-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/playlists">View playlists on YouTube <span aria-hidden="true">↗</span></a>
-        </div>
-        <p class="screen-status" data-screen-status role="status">Checking YouTube for playlists…</p>
-        <div class="screen-shelf" data-screen-results></div>
-        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
-      </section>
+      <div class="screen-media-stack">
+        <section id="videos" class="screen-media" aria-labelledby="videos-heading" data-screen-channel="verveaevum" data-screen-field="videos">
+          <div class="screen-section-heading">
+            <h2 id="videos-heading">Latest videos</h2>
+            <a class="screen-source screen-shelf-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/videos" aria-label="View videos on YouTube">YouTube <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="screen-status" data-screen-status role="status">Loading videos…</p>
+          <div class="screen-shelf" data-screen-results></div>
+          <noscript><p>Open YouTube to browse this channel’s videos.</p></noscript>
+        </section>
+        <section id="playlists" class="screen-media" aria-labelledby="playlists-heading" data-screen-channel="verveaevum" data-screen-field="playlists">
+          <div class="screen-section-heading">
+            <h2 id="playlists-heading">Playlists</h2>
+            <a class="screen-source screen-shelf-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/playlists" aria-label="View playlists on YouTube">YouTube <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="screen-status" data-screen-status role="status">Loading playlists…</p>
+          <div class="screen-shelf" data-screen-results></div>
+          <noscript><p>Open YouTube to browse this channel’s playlists.</p></noscript>
+        </section>
+      </div>
     </section>
   </main>
   <footer class="axis-footer screen-footer">
@@ -97,6 +102,7 @@
           <a href="https://squargraph.com/terms-of-use">Terms of Use</a>
           <a href="https://squargraph.com/refund-policy">Refund &amp; Cancellation Policy</a>
           <a href="https://squargraph.com/ai-disclosure">AI Disclosure</a>
+          <a href="https://squargraph.com/">SQUARGRAPH™ <span aria-hidden="true">↗</span></a>
         </nav>
       </div>
       <div class="axis-footer-legal">
@@ -105,5 +111,17 @@
       </div>
     </div>
   </footer>
+  <dialog class="screen-search-dialog" data-search-dialog aria-labelledby="screen-search-title">
+    <div class="screen-dialog-heading">
+      <h2 id="screen-search-title">Search Screen</h2>
+      <form method="dialog"><button class="screen-icon-button screen-dialog-close" type="submit" aria-label="Close search">×</button></form>
+    </div>
+    <div class="screen-search-body">
+      <label class="screen-visually-hidden" for="screen-search-input">Search videos, playlists or channels</label>
+      <input id="screen-search-input" type="search" placeholder="Search videos, playlists or channels" data-search-input autocomplete="off" autofocus>
+      <p class="screen-status" data-search-status role="status" hidden></p>
+      <ul class="screen-search-results" data-search-results></ul>
+    </div>
+  </dialog>
 </body>
 </html>
