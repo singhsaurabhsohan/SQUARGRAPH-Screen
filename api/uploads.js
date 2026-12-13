@@ -51,9 +51,14 @@ function readChannelPage(html) {
     ?? html.match(/<meta\s+itemprop="channelId"\s+content="([\w-]+)"/)?.[1];
   if (!channelIdPattern.test(id ?? '')) throw new Error('YouTube did not identify the channel');
   const tabs = data?.contents?.twoColumnBrowseResultsRenderer?.tabs;
-  if (!Array.isArray(tabs)) return { id, playlists: null };
+  if (!Array.isArray(tabs)) return { id, playlists: null, hasVideoTabs: null };
 
   const currentTab = tabs.find(tab => tab.tabRenderer?.selected)?.tabRenderer;
+  const hasVideoTabs = tabs.some(({ tabRenderer }) => {
+    const url = tabRenderer?.endpoint?.commandMetadata?.webCommandMetadata?.url;
+    return /\/(videos|shorts|streams)(?:[/?#]|$)/.test(url ?? '')
+      || ['Videos', 'Shorts', 'Live'].includes(tabRenderer?.title);
+  });
   const playlists = new Map();
   function collect(value) {
     if (!value || typeof value !== 'object' || playlists.size >= maxItems) return;
@@ -72,17 +77,17 @@ function readChannelPage(html) {
     Object.values(value).forEach(collect);
   }
   if (currentTab?.title === 'Playlists') collect(currentTab.content);
-  return { id, playlists: [...playlists.values()] };
+  return { id, playlists: [...playlists.values()], hasVideoTabs };
 }
 
 async function publicData(channel) {
   const html = await (await fetchYouTube(`${youtube}/channel/${channel.id}/playlists`, 'text/html')).text();
-  const { id, playlists } = readChannelPage(html);
+  const { id, playlists, hasVideoTabs } = readChannelPage(html);
   if (id !== channel.id) throw new Error('YouTube returned a different channel');
   const feed = `${youtube}/feeds/videos.xml?channel_id=${id}`;
   const videos = await fetchYouTube(feed, 'application/atom+xml', { allowMissing: true })
     .then(async response => response.status === 404 ? [] : readFeed(await response.text(), id))
-    .catch(() => null);
+    .catch(() => hasVideoTabs === false ? [] : null);
   return { id, playlists, videos };
 }
 
