@@ -36,5 +36,18 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "axischronicle\\.squargraph\\.com"
+        }
+      ],
+      "destination": "https://watch.squargraph.com/:path*",
+      "permanent": true
+    }
   ]
 }

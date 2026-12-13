@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://axischronicle.squargraph.com/sitemap.xml
+Sitemap: https://watch.squargraph.com/sitemap.xml
