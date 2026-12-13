@@ -114,10 +114,11 @@ function readFeed(xml, channelId) {
   return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].slice(0, maxItems).flatMap(([, entry]) => {
     const id = entry.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1];
     const title = entry.match(/<title>([\s\S]*?)<\/title>/)?.[1];
+    const description = entry.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1];
     const published = entry.match(/<published>([^<]+)<\/published>/)?.[1];
     const views = entry.match(/<media:statistics\s+views="(\d+)"/)?.[1];
     if (!videoIdPattern.test(id ?? '') || !title) return [];
-    return [{ id, title: decodeXml(title), published, views: views === undefined ? null : Number(views), embeddable: true }];
+    return [{ id, title: decodeXml(title), description: decodeXml(description), published, views: views === undefined ? null : Number(views), embeddable: true }];
   });
 }
 
@@ -190,7 +191,7 @@ async function apiData(channel, key) {
       if (!ids.length) return [];
       const info = await query('videos', { part: 'snippet,statistics,status', id: ids.join(',') });
       return (info.items ?? []).filter(item => item.status?.privacyStatus === 'public').map(item => ({
-        id: item.id, title: item.snippet.title, published: item.snippet.publishedAt,
+        id: item.id, title: item.snippet.title, description: item.snippet.description, published: item.snippet.publishedAt,
         views: item.statistics?.viewCount === undefined ? null : Number(item.statistics.viewCount),
         embeddable: item.status.embeddable,
       }));
