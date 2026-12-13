@@ -1,0 +1,10 @@
+.git/
+.gitignore
+api/
+workers/
+node_modules/
+.assetsignore
+wrangler.jsonc
+vercel.json
+README.md
+CONTENT_UPDATE_GUIDE.md

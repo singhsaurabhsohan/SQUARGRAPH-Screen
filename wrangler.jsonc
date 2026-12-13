@@ -1,0 +1,14 @@
+{
+  "name": "axischronicle",
+  "main": "workers/screen.js",
+  "compatibility_date": "2026-06-03",
+  "routes": [
+    { "pattern": "watch.squargraph.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "html_handling": "force-trailing-slash",
+    "run_worker_first": ["/api/uploads", "/api/uploads/"]
+  }
+}
