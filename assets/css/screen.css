@@ -34,7 +34,8 @@ button:focus-visible { outline: 2px solid var(--moss); outline-offset: 4px; }
 .axis-button--outline:hover { background: var(--warm); }
 .screen-hero { background: var(--warm); border-bottom: 1px solid var(--line); }
 .screen-hero-inner { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: center; gap: clamp(28px, 5.5vw, 90px); padding-block: clamp(42px, 6vw, 100px); }
-.screen-hero h1 { margin: 0 0 24px; font-size: clamp(40px, 6.4vw, 101px); line-height: .94; letter-spacing: -.06em; font-weight: 700; overflow-wrap: anywhere; }
+.screen-hero-copy { container-type: inline-size; }
+.screen-hero h1 { margin: 0 0 24px; font-size: clamp(32px, 5vw, 78px); font-size: clamp(26px, 13cqi, 86px); line-height: .94; letter-spacing: -.06em; font-weight: 700; overflow-wrap: anywhere; }
 .screen-hero h1 span { color: var(--moss); }
 .screen-hero .axis-lead { max-width: 34ch; }
 .screen-hero-visual { margin: 0; min-width: 0; border-radius: 8px; overflow: hidden; background: #243321; }
@@ -86,7 +87,6 @@ button:focus-visible { outline: 2px solid var(--moss); outline-offset: 4px; }
 @media (max-width: 960px) { .screen-video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
   .screen-hero-inner { grid-template-columns: minmax(0, 1fr); }
-  .screen-hero h1 { font-size: clamp(41px, 10vw, 64px); }
 }
 @media (max-width: 520px) {
   .screen-video-grid { grid-template-columns: minmax(0, 1fr); }
