@@ -335,6 +335,11 @@ function setupSearch() {
     input.focus();
   });
   input.addEventListener('input', renderResults);
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    dialog.close();
+  });
   dialog.addEventListener('close', () => { if (!player?.open) toggle.focus(); });
   return channels => {
     unavailable = !channels;
