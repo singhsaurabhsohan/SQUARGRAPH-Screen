@@ -19,8 +19,8 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
   <script src="/assets/js/screen-theme.js?v=1"></script>
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=3">
-  <script type="module" src="/assets/js/screen.js?v=3"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=4">
+  <script type="module" src="/assets/js/screen.js?v=4"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -38,15 +38,27 @@
     </div>
   </header>
   <main id="main">
-    <section class="screen-hero" aria-labelledby="screen-title">
+    <section class="screen-hero" aria-labelledby="screen-title" data-screen-showcase>
       <div class="axis-shell screen-hero-inner">
         <div class="screen-hero-copy">
-          <h1 id="screen-title">SQUARGRAPH™<br><span>Screen</span></h1>
-          <p class="axis-lead">Films, videos and playlists from AxisChronicle, Stargazing Lens and Verveaevum.</p>
-          <a href="#channels" class="axis-button axis-button--primary">Explore channels <span aria-hidden="true">↓</span></a>
+          <h1 id="screen-title">SQUARGRAPH™<br> <span>Screen</span></h1>
+          <div data-showcase-intro>
+            <p class="axis-lead">Films, videos and playlists from AxisChronicle, Stargazing Lens and Verveaevum.</p>
+            <a href="#channels" class="axis-button axis-button--primary">Browse channels <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="screen-showcase-copy" data-showcase-content hidden>
+            <p class="screen-showcase-meta" data-showcase-meta></p>
+            <h2 data-showcase-title></h2>
+            <p class="screen-showcase-description" data-showcase-description hidden></p>
+            <div class="screen-showcase-actions">
+              <button class="axis-button axis-button--primary screen-watch-button" type="button" data-showcase-play>Watch</button>
+              <a href="#channels" class="axis-button axis-button--outline">Browse channels <span aria-hidden="true">↓</span></a>
+            </div>
+          </div>
         </div>
         <figure class="screen-hero-visual">
           <img src="/assets/images/screen-hero.webp" alt="A film reel, contact sheets and a print of the night sky on a dark green table" width="1440" height="960" fetchpriority="high" decoding="async">
+          <img class="screen-showcase-poster" data-showcase-poster alt="" width="1280" height="720" decoding="async" hidden>
         </figure>
       </div>
     </section>
@@ -84,7 +96,7 @@
           <a class="screen-source" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/videos">View videos on YouTube <span aria-hidden="true">↗</span></a>
         </div>
         <p class="screen-status" data-screen-status role="status">Checking YouTube for videos…</p>
-        <div class="screen-video-grid" data-screen-results></div>
+        <div class="screen-shelf" data-screen-results></div>
         <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
       </section>
       <section id="axis-chronicle-playlists" class="screen-media" aria-labelledby="axis-chronicle-playlists-heading" data-screen-channel="axis-chronicle" data-screen-field="playlists">
@@ -93,7 +105,7 @@
           <a class="screen-source" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/playlists">View playlists on YouTube <span aria-hidden="true">↗</span></a>
         </div>
         <p class="screen-status" data-screen-status role="status">Checking YouTube for playlists…</p>
-        <div class="screen-video-grid" data-screen-results></div>
+        <div class="screen-shelf" data-screen-results></div>
         <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
       </section>
     </section>
@@ -120,7 +132,7 @@
           <a class="screen-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/videos">View videos on YouTube <span aria-hidden="true">↗</span></a>
         </div>
         <p class="screen-status" data-screen-status role="status">Checking YouTube for videos…</p>
-        <div class="screen-video-grid" data-screen-results></div>
+        <div class="screen-shelf" data-screen-results></div>
         <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
       </section>
       <section id="stargazing-lens-playlists" class="screen-media" aria-labelledby="stargazing-lens-playlists-heading" data-screen-channel="stargazing-lens" data-screen-field="playlists">
@@ -129,7 +141,7 @@
           <a class="screen-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/playlists">View playlists on YouTube <span aria-hidden="true">↗</span></a>
         </div>
         <p class="screen-status" data-screen-status role="status">Checking YouTube for playlists…</p>
-        <div class="screen-video-grid" data-screen-results></div>
+        <div class="screen-shelf" data-screen-results></div>
         <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
       </section>
     </section>
@@ -156,7 +168,7 @@
           <a class="screen-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/videos">View videos on YouTube <span aria-hidden="true">↗</span></a>
         </div>
         <p class="screen-status" data-screen-status role="status">Checking YouTube for videos…</p>
-        <div class="screen-video-grid" data-screen-results></div>
+        <div class="screen-shelf" data-screen-results></div>
         <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
       </section>
       <section id="verveaevum-playlists" class="screen-media" aria-labelledby="verveaevum-playlists-heading" data-screen-channel="verveaevum" data-screen-field="playlists">
@@ -165,7 +177,7 @@
           <a class="screen-source" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/playlists">View playlists on YouTube <span aria-hidden="true">↗</span></a>
         </div>
         <p class="screen-status" data-screen-status role="status">Checking YouTube for playlists…</p>
-        <div class="screen-video-grid" data-screen-results></div>
+        <div class="screen-shelf" data-screen-results></div>
         <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
       </section>
     </section>

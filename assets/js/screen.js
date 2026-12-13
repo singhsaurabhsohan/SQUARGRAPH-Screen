@@ -1,9 +1,11 @@
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
+const showcase = document.querySelector('[data-screen-showcase]');
 const numbers = new Intl.NumberFormat(document.documentElement.lang);
 const dates = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
 const refreshDelay = 5 * 60 * 1000;
 const yt = 'https://www.youtube.com';
+const videoId = /^[\w-]{11}$/;
 let requestInProgress = false;
 let lastRefresh = 0;
 let player;
@@ -57,21 +59,27 @@ function renderCard(item, type, headingTag) {
   const video = type === 'videos';
   const source = video ? `${yt}/watch?v=${item.id}` : `${yt}/playlist?list=${item.id}`;
   const article = element('article', 'screen-tile');
-  const heading = element(headingTag);
-  heading.append(externalLink(item.title, source, 'screen-tile-title'));
-  const thumbnail = video ? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg` : safeHttps(item.thumbnail);
-  if (thumbnail) {
-    const img = element('img', 'screen-thumbnail');
-    img.src = thumbnail;
-    img.alt = '';
-    img.width = 480;
-    img.height = 360;
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    article.append(img);
+  const canEmbed = item.embeddable !== false;
+  const cover = canEmbed ? element('button', 'screen-tile-cover') : externalLink('', source, 'screen-tile-cover');
+  if (canEmbed) {
+    cover.type = 'button';
+    cover.addEventListener('click', () => showPlayer(item, type, source, cover));
   }
+  const action = canEmbed ? (video ? 'Open player for' : 'Open playlist for') : 'Watch on YouTube:';
+  cover.setAttribute('aria-label', `${action} ${item.title}`);
+  const thumbnail = element('img', 'screen-thumbnail');
+  thumbnail.src = (video ? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg` : safeHttps(item.thumbnail)) || '/assets/images/screen-hero.webp';
+  thumbnail.alt = '';
+  thumbnail.width = 480;
+  thumbnail.height = 270;
+  thumbnail.loading = 'lazy';
+  thumbnail.decoding = 'async';
+  thumbnail.addEventListener('error', () => { thumbnail.hidden = true; }, { once: true });
+  const icon = element('span', 'screen-play-symbol');
+  icon.setAttribute('aria-hidden', 'true');
+  cover.append(thumbnail, icon);
   const body = element('div', 'screen-tile-body');
-  body.append(heading);
+  body.append(element(headingTag, '', item.title));
   const details = [];
   if (item.published) {
     const date = new Date(item.published);
@@ -80,19 +88,94 @@ function renderCard(item, type, headingTag) {
   if (Number.isFinite(item.views)) details.push(`${numbers.format(item.views)} YouTube ${item.views === 1 ? 'view' : 'views'}`);
   if (Number.isFinite(item.count)) details.push(`${numbers.format(item.count)} ${item.count === 1 ? 'video' : 'videos'}`);
   if (details.length) body.append(element('p', 'screen-tile-details', details.join(' · ')));
-  const actions = element('div', 'screen-tile-actions');
-  if (item.embeddable !== false) {
-    const button = element('button', 'axis-button axis-button--primary', video ? 'Open player' : 'Open playlist');
-    button.type = 'button';
-    button.setAttribute('aria-label', `${button.textContent} for ${item.title}`);
-    button.addEventListener('click', () => showPlayer(item, type, source, button));
-    actions.append(button);
-  }
-  actions.append(externalLink(video ? 'Watch on YouTube ↗' : 'View on YouTube ↗', source));
-  body.append(actions);
-  article.append(body);
+  if (canEmbed) body.append(externalLink('YouTube ↗', source, 'screen-tile-source'));
+  article.append(cover, body);
   return article;
 }
+
+function renderShowcase(channels) {
+  if (!showcase || player?.open) return;
+  const featured = channels.flatMap(channel => (Array.isArray(channel.videos) ? channel.videos : [])
+    .filter(item => item.embeddable !== false && videoId.test(item.id) && item.title)
+    .map(item => ({ ...item, channel: channel.profile?.name || channel.name })))
+    .sort((first, second) => (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0))[0];
+  const intro = showcase.querySelector('[data-showcase-intro]');
+  const content = showcase.querySelector('[data-showcase-content]');
+  const poster = showcase.querySelector('[data-showcase-poster]');
+  if (!featured) {
+    showcase.removeAttribute('data-has-feature');
+    intro.hidden = false;
+    content.hidden = true;
+    poster.hidden = true;
+    delete poster.dataset.video;
+    return;
+  }
+  const meta = showcase.querySelector('[data-showcase-meta]');
+  const title = showcase.querySelector('[data-showcase-title]');
+  const description = showcase.querySelector('[data-showcase-description]');
+  const play = showcase.querySelector('[data-showcase-play]');
+  const summary = typeof featured.description === 'string' ? featured.description.trim().split(/\n\s*\n/, 1)[0] : '';
+  meta.textContent = `Latest release · ${featured.channel}`;
+  title.textContent = featured.title;
+  description.textContent = summary;
+  description.hidden = !summary;
+  play.setAttribute('aria-label', `Watch ${featured.title}`);
+  play.onclick = () => showPlayer(featured, 'videos', `${yt}/watch?v=${featured.id}`, play);
+  content.hidden = false;
+  intro.hidden = true;
+  showcase.setAttribute('data-has-feature', '');
+
+  if (poster.dataset.video === featured.id) return;
+  const high = `https://i.ytimg.com/vi/${featured.id}/maxresdefault.jpg`;
+  const standard = `https://i.ytimg.com/vi/${featured.id}/hqdefault.jpg`;
+  poster.dataset.video = featured.id;
+  poster.hidden = true;
+  poster.onload = () => {
+    if (poster.naturalWidth < 400 && poster.src === high) poster.src = standard;
+    else poster.hidden = false;
+  };
+  poster.onerror = () => {
+    if (poster.src === high) poster.src = standard;
+    else poster.hidden = true;
+  };
+  poster.src = high;
+}
+
+function setupShelf(section) {
+  const shelf = section.querySelector('[data-screen-results]');
+  const label = section.querySelector('.screen-section-heading h2, .screen-section-heading h3');
+  const field = section.dataset.screenField;
+  const controls = element('div', 'screen-shelf-controls');
+  const previous = element('button', 'screen-shelf-arrow', '←');
+  const next = element('button', 'screen-shelf-arrow', '→');
+  shelf.id = `${section.id}-items`;
+  shelf.setAttribute('role', 'group');
+  shelf.setAttribute('aria-labelledby', label.id);
+  controls.hidden = true;
+  for (const [button, direction, word] of [[previous, -1, 'previous'], [next, 1, 'more']]) {
+    button.type = 'button';
+    button.setAttribute('aria-label', `Browse ${word} ${field}`);
+    button.setAttribute('aria-controls', shelf.id);
+    button.addEventListener('click', () => {
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+      shelf.scrollBy({ left: direction * Math.max(160, shelf.clientWidth * .8), behavior });
+    });
+  }
+  controls.append(previous, next);
+  section.querySelector('.screen-section-heading').append(controls);
+  function update() {
+    const end = shelf.scrollWidth - shelf.clientWidth;
+    controls.hidden = end <= 2;
+    shelf.tabIndex = controls.hidden ? -1 : 0;
+    previous.disabled = shelf.scrollLeft <= 2;
+    next.disabled = shelf.scrollLeft >= end - 2;
+  }
+  shelf.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(shelf);
+  return update;
+}
+
+const shelfUpdates = new Map(sections.map(section => [section, setupShelf(section)]));
 
 function safeHttps(value) {
   try {
@@ -145,7 +228,7 @@ function renderProfile(section, channel) {
 function render(section, channels) {
   const { screenChannel, screenField: field } = section.dataset;
   const source = channels.find(channel => channel.slug === screenChannel);
-  const idPattern = field === 'videos' ? /^[\w-]{11}$/ : /^[\w-]{10,100}$/;
+  const idPattern = field === 'videos' ? videoId : /^[\w-]{10,100}$/;
   const items = (source?.[field] ?? []).filter(item => idPattern.test(item.id) && typeof item.title === 'string');
   if (field === 'videos') items.sort((first, second) => (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0));
   const status = section.querySelector('[data-screen-status]');
@@ -157,6 +240,7 @@ function render(section, channels) {
     const headingTag = section.querySelector('.screen-section-heading h2') ? 'h3' : 'h4';
     results.replaceChildren(...content.map(item => renderCard(item, field, headingTag)));
     results.dataset.signature = signature;
+    shelfUpdates.get(section)();
   }
   const message = unavailable
     ? `${content.length ? 'Some updates are delayed.' : 'This feed is temporarily unavailable.'} Open the channel on YouTube for the latest.`
@@ -173,6 +257,7 @@ async function refresh() {
     const response = await fetch('/api/uploads', { signal: AbortSignal.timeout(18000) });
     if (!response.ok) throw new Error('Feed unavailable');
     const { channels } = await response.json();
+    renderShowcase(channels);
     sections.forEach(section => render(section, channels));
     profileSections.forEach(section => renderProfile(section, channels.find(channel => channel.slug === section.dataset.screenProfile)));
     for (const link of document.querySelectorAll('[data-channel-analytics]')) {

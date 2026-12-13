@@ -1,6 +1,6 @@
 # SQUARGRAPH™ Screen
 
-A video home for AxisChronicle, Stargazing Lens and Verveaevum at `watch.squargraph.com`. Each channel has a section on the homepage and a dedicated page.
+A video home for AxisChronicle, Stargazing Lens and Verveaevum at `watch.squargraph.com`. The homepage features the newest playable release, and each channel has separate browsable rows for videos and playlists on both the homepage and its dedicated page.
 
 The static pages load `/api/uploads`, which connects by each channel’s stable YouTube ID and returns public profile information, recent public uploads, public playlists and YouTube view counts. The browser checks for updates every five minutes while visible. Each card opens YouTube's own player, with playback initiated inside the player. Owner analytics are available in YouTube Studio.
 
