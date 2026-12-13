@@ -39,14 +39,33 @@
   ],
   "redirects": [
     {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "axischronicle\\.squargraph\\.com"
-        }
-      ],
-      "destination": "https://watch.squargraph.com/:path*",
+      "source": "/",
+      "destination": "https://watch.squargraph.com/",
+      "permanent": true
+    },
+    {
+      "source": "/axis-chronicle",
+      "destination": "https://watch.squargraph.com/axis-chronicle/",
+      "permanent": true
+    },
+    {
+      "source": "/stargazing-lens",
+      "destination": "https://watch.squargraph.com/stargazing-lens/",
+      "permanent": true
+    },
+    {
+      "source": "/verveaevum",
+      "destination": "https://watch.squargraph.com/verveaevum/",
+      "permanent": true
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "https://watch.squargraph.com/robots.txt",
+      "permanent": true
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://watch.squargraph.com/sitemap.xml",
       "permanent": true
     }
   ]
