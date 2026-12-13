@@ -1,10 +1,18 @@
-# AxisChronicle
+# SQUARGRAPH™ Screen
 
-The media imprint of **SQUARGRAPH™**: original films, stories and articles, published at `axischronicle.squargraph.com`.
+A video home for AxisChronicle, Stargazing Lens and Verveaevum at `axischronicle.squargraph.com`. AxisChronicle's BARIBARI page is at `/axis-chronicle/`.
 
-The site is a static site (no build step, no framework). It reuses the SQUARGRAPH design system from `squargraph.com` so both sites look and behave the same: colours, Satoshi typography, pill controls, navigation, sections and footer.
+The static pages load `/api/uploads`, which resolves each channel's handle and returns recent public uploads, public playlists and YouTube view counts. The browser checks for updates every five minutes while visible. Each card opens YouTube's own player, with playback initiated inside the player. Owner analytics are available in YouTube Studio.
 
-## How the design stays identical to squargraph.com
+The production deployment uses Vercel's static hosting and Node.js functions. For an official API data source, set the server-only `YOUTUBE_API_KEY` to a key restricted to YouTube Data API v3. If the key is absent or channel discovery fails, the function uses YouTube's public channel pages and Atom uploads feeds. Transient upstream failures retain recent results when available and otherwise show a channel link for updates. The retained AxisChronicle production archive below is independent of the YouTube feed.
+
+## Local preview
+
+Serve the repository root to inspect the static pages. Use `vercel dev` to also run the live feed endpoint locally. This includes making upstream YouTube requests.
+
+## AxisChronicle production archive
+
+
 
 These files are copied **unchanged** from the `squargraph-site` repo. Do not edit them here; re-copy them when the main site changes.
 
@@ -29,22 +37,6 @@ Files specific to AxisChronicle:
 
 Navigation and footer markup match `components/navigation.html.reference` and `components/footer.html.reference` on the main site, with absolute `https://squargraph.com/...` links. Two additions: a "Chronicle" item in the nav and an "AxisChronicle" link in the footer's Ecosystem column.
 
-## Publishing new work
+## Publishing new AxisChronicle work
 
-See `CONTENT_UPDATE_GUIDE.md`.
-
-## Local preview
-
-The page loads its data with `fetch`, so use a local server rather than opening the file directly:
-
-```
-python3 -m http.server 8765
-```
-
-## Deployment
-
-Deploy the folder root to Cloudflare Pages (or Workers static assets) and bind `axischronicle.squargraph.com`. `_headers` carries the same security headers as the main site, adjusted for this site.
-
-## Design rules (from the SQUARGRAPH guardrails)
-
-Satoshi only. Ink `#1A1714`, Forest `#394536`, Moss `#657158`, cream `#F8F6F1`, muted gold `#B48A4A` used sparingly. Maximum 8px radius on cards, pill buttons and inputs, no italics, no purple, no decorative blobs. See the main site's `DESIGN_GUARDRAILS.md`.
+See `CONTENT_UPDATE_GUIDE.md` for the retained production archive. Public YouTube uploads are discovered automatically from the configured channel.
