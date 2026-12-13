@@ -2,7 +2,7 @@
 
 A video home for AxisChronicle, Stargazing Lens and Verveaevum at `axischronicle.squargraph.com`. AxisChronicle's BARIBARI page is at `/axis-chronicle/`.
 
-The static pages load `/api/uploads`, which resolves each channel's handle and returns recent public uploads, public playlists and YouTube view counts. The browser checks for updates every five minutes while visible. Each card opens YouTube's own player, with playback initiated inside the player. Owner analytics are available in YouTube Studio.
+The static pages load `/api/uploads`, which connects by each channel’s stable YouTube ID and returns recent public uploads, public playlists and YouTube view counts. The browser checks for updates every five minutes while visible. Each card opens YouTube's own player, with playback initiated inside the player. Owner analytics are available in YouTube Studio.
 
 The production deployment uses Vercel's static hosting and Node.js functions. For an official API data source, set the server-only `YOUTUBE_API_KEY` to a key restricted to YouTube Data API v3. If the key is absent or channel discovery fails, the function uses YouTube's public channel pages and Atom uploads feeds. Transient upstream failures retain recent results when available and otherwise show a channel link for updates. The retained AxisChronicle production archive below is independent of the YouTube feed.
 

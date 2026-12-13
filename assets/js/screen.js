@@ -102,7 +102,7 @@ function render(section, channels) {
   if (field === 'videos') items.sort((first, second) => (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0));
   const status = section.querySelector('[data-screen-status]');
   const results = section.querySelector('[data-screen-results]');
-  const unavailable = !sources.length || sources.some(channel => channel[field] === null || channel.stale);
+  const unavailable = !sources.length || sources.some(channel => channel[field] === null || channel[`${field}Delayed`]);
   const content = items.slice(0, screenChannel === 'all' ? 18 : 15);
   const signature = JSON.stringify(content);
   if (results.dataset.signature !== signature && !results.contains(document.activeElement) && !player?.open) {

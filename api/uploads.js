@@ -1,7 +1,7 @@
 const channels = [
-  { slug: 'axis-chronicle', name: 'AxisChronicle', handle: '@Axis.Chronicle' },
-  { slug: 'stargazing-lens', name: 'Stargazing Lens', handle: '@StargazingLens' },
-  { slug: 'verveaevum', name: 'Verveaevum', handle: '@theverveaevum' },
+  { slug: 'axis-chronicle', name: 'AxisChronicle', handle: '@Axis.Chronicle', id: 'UCwUs6lYQBYzfP1yheQXip4A' },
+  { slug: 'stargazing-lens', name: 'Stargazing Lens', handle: '@StargazingLens', id: 'UCDrnq0pGrWmOD9dsD9UwVBA' },
+  { slug: 'verveaevum', name: 'Verveaevum', handle: '@theverveaevum', id: 'UCXbwAzVrTpQ8-w-YKnKs5ag' },
 ];
 const youtube = 'https://www.youtube.com';
 const channelIdPattern = /^UC[\w-]{22}$/;
@@ -10,12 +10,14 @@ const playlistIdPattern = /^[\w-]{10,100}$/;
 const lastGood = new Map();
 const maxItems = 15;
 
-async function fetchYouTube(url, accept) {
+async function fetchYouTube(url, accept, { allowMissing = false } = {}) {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(5500),
     headers: { Accept: accept, 'Accept-Language': 'en-US,en;q=0.8' },
   });
-  if (!response.ok) throw new Error(`YouTube responded with ${response.status}`);
+  if (!response.ok && !(allowMissing && response.status === 404)) {
+    throw new Error(`YouTube responded with ${response.status}`);
+  }
   return response;
 }
 
@@ -74,12 +76,12 @@ function readChannelPage(html) {
 }
 
 async function publicData(channel) {
-  const html = await (await fetchYouTube(`${youtube}/${channel.handle}/playlists`, 'text/html')).text();
+  const html = await (await fetchYouTube(`${youtube}/channel/${channel.id}/playlists`, 'text/html')).text();
   const { id, playlists } = readChannelPage(html);
+  if (id !== channel.id) throw new Error('YouTube returned a different channel');
   const feed = `${youtube}/feeds/videos.xml?channel_id=${id}`;
-  const videos = await fetchYouTube(feed, 'application/atom+xml')
-    .then(response => response.text())
-    .then(xml => readFeed(xml, id))
+  const videos = await fetchYouTube(feed, 'application/atom+xml', { allowMissing: true })
+    .then(async response => response.status === 404 ? [] : readFeed(await response.text(), id))
     .catch(() => null);
   return { id, playlists, videos };
 }
@@ -90,11 +92,11 @@ async function apiData(channel, key) {
     url.search = new URLSearchParams({ ...params, key }).toString();
     return (await fetchYouTube(url, 'application/json')).json();
   }
-  const channelResponse = await query('channels', { part: 'contentDetails', forHandle: channel.handle });
+  const channelResponse = await query('channels', { part: 'contentDetails', id: channel.id });
   const source = channelResponse.items?.[0];
   const id = source?.id;
   const uploads = source?.contentDetails?.relatedPlaylists?.uploads;
-  if (!channelIdPattern.test(id ?? '') || !playlistIdPattern.test(uploads ?? '')) throw new Error('YouTube did not identify the channel');
+  if (id !== channel.id || !playlistIdPattern.test(uploads ?? '')) throw new Error('YouTube did not identify the channel');
   const [videoResult, playlistResult] = await Promise.allSettled([
     query('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: String(maxItems) }).then(async results => {
       const ids = (results.items ?? []).map(item => item.contentDetails?.videoId).filter(id => videoIdPattern.test(id ?? ''));
@@ -123,21 +125,24 @@ async function refresh(channel) {
     const usePrevious = previous && Date.now() - previous.storedAt < 3600_000;
     const result = {
       ...channel, ...data,
-      videos: data.videos ?? (usePrevious ? previous.videos : null),
-      playlists: data.playlists ?? (usePrevious ? previous.playlists : null),
-      stale: data.videos === null || data.playlists === null,
+      videos: data.videos ?? (usePrevious ? previous.result.videos : null),
+      playlists: data.playlists ?? (usePrevious ? previous.result.playlists : null),
+      videosDelayed: data.videos === null,
+      playlistsDelayed: data.playlists === null,
     };
-    if (!result.stale) lastGood.set(channel.slug, { ...result, storedAt: Date.now() });
+    if (!result.videosDelayed && !result.playlistsDelayed) {
+      lastGood.set(channel.slug, { result, storedAt: Date.now() });
+    }
     return result;
   } catch {
-    if (previous && Date.now() - previous.storedAt < 3600_000) return { ...previous, stale: true };
-    return { ...channel, id: null, videos: null, playlists: null, stale: true };
+    const data = previous && Date.now() - previous.storedAt < 3600_000 ? previous.result : channel;
+    return { ...data, videos: data.videos ?? null, playlists: data.playlists ?? null, videosDelayed: true, playlistsDelayed: true };
   }
 }
 
 module.exports = async function handler(_request, response) {
   const results = await Promise.all(channels.map(refresh));
-  const stale = results.some(channel => channel.stale);
+  const stale = results.some(channel => channel.videosDelayed || channel.playlistsDelayed);
   response.setHeader('Cache-Control', stale ? 'public, max-age=0, s-maxage=30' : 'public, max-age=0, s-maxage=300, stale-while-revalidate=300');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   return response.status(200).json({ channels: results });
