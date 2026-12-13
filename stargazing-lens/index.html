@@ -1,70 +1,81 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#14231c">
+  <meta name="theme-color" content="#f5f2ea">
+  <meta name="color-scheme" content="light dark">
   <title>Stargazing Lens | SQUARGRAPH™ Screen</title>
-  <meta name="description" content="Videos and playlists from Stargazing Lens.">
+  <meta name="description" content="Watch the latest Stargazing Lens videos and playlists on SQUARGRAPH™ Screen.">
   <link rel="canonical" href="https://watch.squargraph.com/stargazing-lens/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SQUARGRAPH™ Screen">
   <meta property="og:title" content="Stargazing Lens | SQUARGRAPH™ Screen">
-  <meta property="og:description" content="Videos and playlists from Stargazing Lens.">
+  <meta property="og:description" content="Watch the latest Stargazing Lens videos and playlists on SQUARGRAPH™ Screen.">
   <meta property="og:url" content="https://watch.squargraph.com/stargazing-lens/">
-  <meta property="og:image" content="https://watch.squargraph.com/assets/images/baribari-official-poster.webp">
+  <meta property="og:image" content="https://watch.squargraph.com/assets/images/screen-hero.webp">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="/favicon-g-v2.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
+  <script src="/assets/js/screen-theme.js?v=1"></script>
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=1">
-  <script type="module" src="/assets/js/screen.js?v=2"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=3">
+  <script type="module" src="/assets/js/screen.js?v=3"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="axis-header">
+  <header class="axis-header screen-header">
     <div class="axis-shell axis-header-inner">
-      <a class="axis-brand" href="/" aria-label="SQUARGRAPH™ Stargazing Lens, Screen home">
+      <a class="axis-brand" href="/" aria-label="SQUARGRAPH™ Screen home">
         <img src="/logo-g-v2.webp" alt="SQUARGRAPH™" width="247" height="28">
-        <span>Stargazing Lens</span>
+        <span>Screen</span>
       </a>
-      <nav class="axis-nav" aria-label="Primary">
-        <a href="#uploads">Latest videos</a>
-        <a href="#playlists">Playlists</a>
-        <a class="axis-button axis-button--outline" href="/">Screen home <span aria-hidden="true">↗</span></a>
+      <nav class="axis-nav screen-nav" aria-label="Primary">
+        <a href="/#channels">All channels</a>
+        <a class="screen-parent-link" href="https://squargraph.com/">SQUARGRAPH™ <span aria-hidden="true">↗</span></a>
+        <button class="screen-theme" type="button" data-screen-theme hidden>Dark theme</button>
       </nav>
     </div>
   </header>
   <main id="main">
-    <section class="screen-hero screen-channel-hero" aria-labelledby="screen-title">
-      <div class="axis-shell">
-        <h1 id="screen-title">Stargazing Lens</h1>
-        <div class="screen-channel-actions">
-          <a class="axis-button axis-button--primary" href="https://www.youtube.com/@StargazingLens">Open on YouTube <span aria-hidden="true">↗</span></a>
-          <a class="axis-button axis-button--outline" data-channel-analytics="stargazing-lens" href="https://studio.youtube.com/">YouTube Studio <span aria-hidden="true">↗</span></a>
+    <section class="screen-channel axis-shell screen-channel--page" id="stargazing-lens" aria-labelledby="stargazing-lens-title" data-screen-profile="stargazing-lens">
+      <header class="screen-profile">
+        <div class="screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>SL</span><img alt="" width="120" height="120" loading="lazy" hidden></div>
+        <div class="screen-profile-copy">
+          <p class="screen-handle" data-profile-handle>@StargazingLens</p>
+          <h1 id="stargazing-lens-title" data-profile-title>Stargazing Lens</h1>
+          <p class="screen-profile-about" data-profile-about hidden></p>
+          <div class="screen-channel-actions">
+            <a class="axis-button axis-button--primary" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA">Open on YouTube <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="screen-profile-links">
+            <a class="screen-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/about">About on YouTube <span aria-hidden="true">↗</span></a>
+            <a class="screen-source" data-channel-analytics="stargazing-lens" href="https://studio.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/analytics">YouTube Studio <span aria-hidden="true">↗</span></a>
+            <span data-profile-links></span>
+          </div>
         </div>
-      </div>
-    </section>
-    <section id="uploads" class="axis-shell screen-section" aria-labelledby="uploads-title" data-screen-channel="stargazing-lens" data-screen-field="videos">
-      <div class="screen-section-heading">
-        <h2 id="uploads-title">Latest videos</h2>
-
-      </div>
-      <p class="screen-status" data-screen-status role="status">Checking YouTube for latest videos…</p>
-      <div class="screen-video-grid" data-screen-results></div>
-      <noscript>Enable JavaScript to see channel updates here, or open the channel on YouTube.</noscript>
-    </section>
-    <section id="playlists" class="axis-shell screen-section" aria-labelledby="playlists-title" data-screen-channel="stargazing-lens" data-screen-field="playlists">
-      <div class="screen-section-heading">
-        <h2 id="playlists-title">Playlists</h2>
-        <a class="axis-text-link" href="https://www.youtube.com/@StargazingLens/playlists">Browse on YouTube <span aria-hidden="true">↗</span></a>
-      </div>
-      <p class="screen-status" data-screen-status role="status">Checking YouTube for playlists…</p>
-      <div class="screen-video-grid" data-screen-results></div>
-      <noscript>Enable JavaScript to see channel updates here, or open the channel on YouTube.</noscript>
+      </header>
+      <section id="videos" class="screen-media" aria-labelledby="videos-heading" data-screen-channel="stargazing-lens" data-screen-field="videos">
+        <div class="screen-section-heading">
+          <h2 id="videos-heading">Latest videos</h2>
+          <a class="screen-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/videos">View videos on YouTube <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="screen-status" data-screen-status role="status">Checking YouTube for videos…</p>
+        <div class="screen-video-grid" data-screen-results></div>
+        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
+      </section>
+      <section id="playlists" class="screen-media" aria-labelledby="playlists-heading" data-screen-channel="stargazing-lens" data-screen-field="playlists">
+        <div class="screen-section-heading">
+          <h2 id="playlists-heading">Playlists</h2>
+          <a class="screen-source" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/playlists">View playlists on YouTube <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="screen-status" data-screen-status role="status">Checking YouTube for playlists…</p>
+        <div class="screen-video-grid" data-screen-results></div>
+        <noscript><p>Enable JavaScript to see updates here, or open YouTube.</p></noscript>
+      </section>
     </section>
   </main>
-  <footer class="axis-footer">
+  <footer class="axis-footer screen-footer">
     <div class="axis-shell">
       <div class="axis-footer-grid">
         <div>
@@ -84,6 +95,7 @@
           <h2>Policies</h2>
           <a href="https://squargraph.com/privacy-policy">Privacy Policy</a>
           <a href="https://squargraph.com/terms-of-use">Terms of Use</a>
+          <a href="https://squargraph.com/refund-policy">Refund &amp; Cancellation Policy</a>
           <a href="https://squargraph.com/ai-disclosure">AI Disclosure</a>
         </nav>
       </div>

@@ -1,8 +1,8 @@
 # SQUARGRAPH™ Screen
 
-A video home for AxisChronicle, Stargazing Lens and Verveaevum at `watch.squargraph.com`. AxisChronicle's BARIBARI page is at `/axis-chronicle/`.
+A video home for AxisChronicle, Stargazing Lens and Verveaevum at `watch.squargraph.com`. Each channel has a section on the homepage and a dedicated page.
 
-The static pages load `/api/uploads`, which connects by each channel’s stable YouTube ID and returns recent public uploads, public playlists and YouTube view counts. The browser checks for updates every five minutes while visible. Each card opens YouTube's own player, with playback initiated inside the player. Owner analytics are available in YouTube Studio.
+The static pages load `/api/uploads`, which connects by each channel’s stable YouTube ID and returns public profile information, recent public uploads, public playlists and YouTube view counts. The browser checks for updates every five minutes while visible. Each card opens YouTube's own player, with playback initiated inside the player. Owner analytics are available in YouTube Studio.
 
 Cloudflare serves the production pages and redirects `/api/uploads` to the existing Vercel function. The function allows browser requests from `watch.squargraph.com`. Vercel redirects the former public page paths to `watch.squargraph.com`. Its `/api/uploads` endpoint remains available on `axischronicle.vercel.app`. For an official API data source, set the server-only `YOUTUBE_API_KEY` to a key restricted to YouTube Data API v3. If the key is absent or channel discovery fails, the function uses YouTube's public channel pages and Atom uploads feeds. Transient upstream failures retain recent results when available and otherwise show a channel link for updates. The retained AxisChronicle production archive below is independent of the YouTube feed.
 
