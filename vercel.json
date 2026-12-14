@@ -45,17 +45,17 @@
     },
     {
       "source": "/axis-chronicle",
-      "destination": "https://watch.squargraph.com/axis-chronicle/",
+      "destination": "https://watch.squargraph.com/",
       "permanent": true
     },
     {
       "source": "/stargazing-lens",
-      "destination": "https://watch.squargraph.com/stargazing-lens/",
+      "destination": "https://watch.squargraph.com/",
       "permanent": true
     },
     {
       "source": "/verveaevum",
-      "destination": "https://watch.squargraph.com/verveaevum/",
+      "destination": "https://watch.squargraph.com/",
       "permanent": true
     },
     {
@@ -70,17 +70,22 @@
     },
     {
       "source": "/axis-chronicle/",
-      "destination": "https://watch.squargraph.com/axis-chronicle/",
+      "destination": "https://watch.squargraph.com/",
       "permanent": true
     },
     {
       "source": "/stargazing-lens/",
-      "destination": "https://watch.squargraph.com/stargazing-lens/",
+      "destination": "https://watch.squargraph.com/",
       "permanent": true
     },
     {
       "source": "/verveaevum/",
-      "destination": "https://watch.squargraph.com/verveaevum/",
+      "destination": "https://watch.squargraph.com/",
+      "permanent": true
+    },
+    {
+      "source": "/varta",
+      "destination": "https://watch.squargraph.com/",
       "permanent": true
     }
   ]

@@ -4,15 +4,13 @@ import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v
 
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
-const directoryLinks = [...document.querySelectorAll('[data-directory-channel]')];
 const showcase = document.querySelector('[data-screen-showcase]');
 const numbers = new Intl.NumberFormat(document.documentElement.lang);
 const dates = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
 const refreshDelay = 5 * 60 * 1000;
 const yt = 'https://www.youtube.com';
-const platformMarks = new Map([
-  ['instagram.com', 'instagram'], ['youtube.com', 'youtube'], ['youtu.be', 'youtube'], ['studio.youtube.com', 'youtubestudio'],
-]);
+const vartaId = 'UCwUs6lYQBYzfP1yheQXip4A';
+const retiredChannels = new Set(['stargazing lens', 'verveaevum']);
 const videoId = /^[\w-]{11}$/;
 const playlistId = /^[\w-]{10,100}$/;
 let requestInProgress = false;
@@ -22,6 +20,8 @@ let lastTrigger;
 let stopTracking;
 let catalogue = [];
 let sharedTitle = new URLSearchParams(location.search);
+let featuredVideoId;
+let latestVideoId;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -79,9 +79,9 @@ function displayTime(seconds) {
 function nextVideo(id) {
   const channel = catalogue.find(entry => entry.videos?.some(item => item.id === id));
   if (!channel) return null;
-  const items = [...channel.videos].sort((first, second) => (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0));
+  const items = [...channel.videos].sort(latestFirst);
   const next = items.slice(items.findIndex(item => item.id === id) + 1).find(item => item.embeddable !== false && videoId.test(item.id));
-  return next ? { ...next, channel: channel.profile?.name || channel.name } : null;
+  return next ? { ...next, channel: 'VARTA' } : null;
 }
 
 function showPlayer(item, type, source, trigger) {
@@ -217,48 +217,82 @@ function renderCard(item, type, headingTag) {
   return article;
 }
 
-function renderShowcase(channels) {
+function latestFirst(first, second) {
+  return (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0);
+}
+
+function mostWatched(videos) {
+  return videos.filter(item => Number.isFinite(item.views) && item.views > 0)
+    .sort((first, second) => second.views - first.views || latestFirst(first, second));
+}
+
+function renderShowcase(channel) {
   if (!showcase || player?.open) return;
-  const featured = channels.flatMap(channel => (Array.isArray(channel.videos) ? channel.videos : [])
-    .filter(item => item.embeddable !== false && videoId.test(item.id) && item.title)
-    .map(item => ({ ...item, channel: channel.profile?.name || channel.name })))
-    .sort((first, second) => (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0))[0];
   const intro = showcase.querySelector('[data-showcase-intro]');
   const content = showcase.querySelector('[data-showcase-content]');
+  const controls = showcase.querySelector('[data-showcase-controls]');
   const poster = showcase.querySelector('[data-showcase-poster]');
-  if (!featured) {
-    showcase.removeAttribute('data-has-feature');
+  const videos = (channel?.videos ?? []).filter(item => item.embeddable !== false && videoId.test(item.id) && item.title)
+    .map(item => ({ ...item, channel: 'VARTA' })).sort(latestFirst);
+  const latest = videos[0];
+  if (!latest) {
     intro.hidden = false;
     content.hidden = true;
+    controls.hidden = true;
+    controls.replaceChildren();
+    delete controls.dataset.signature;
     poster.hidden = true;
     delete poster.dataset.video;
+    latestVideoId = undefined;
     return;
   }
+  const popular = mostWatched(videos).filter(item => item.id !== latest.id).slice(0, 3);
+  const features = [latest, ...popular];
+  const signature = JSON.stringify(features.map(item => [item.id, item.title, item.thumbnail]));
+  if (controls.dataset.signature === signature) return;
+  if (latestVideoId !== latest.id || !features.some(item => item.id === featuredVideoId)) featuredVideoId = latest.id;
+  latestVideoId = latest.id;
+
   const meta = showcase.querySelector('[data-showcase-meta]');
   const title = showcase.querySelector('[data-showcase-title]');
   const play = showcase.querySelector('[data-showcase-play]');
-  meta.textContent = featured.channel;
-  title.textContent = featured.title;
-  play.setAttribute('aria-label', `Watch ${featured.title}`);
-  play.onclick = () => showPlayer(featured, 'videos', `${yt}/watch?v=${featured.id}`, play);
+  const buttons = features.map((item, index) => {
+    const button = element('button', 'screen-feature-dot');
+    button.type = 'button';
+    const label = (index === 0 ? 'Latest: ' : 'Most watched: ') + item.title;
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.addEventListener('click', () => select(item));
+    return button;
+  });
+  function select(item) {
+    featuredVideoId = item.id;
+    meta.textContent = item.id === latest.id ? 'Latest release' : 'Most watched';
+    title.textContent = item.title;
+    play.setAttribute('aria-label', `Watch ${item.title}`);
+    play.onclick = () => showPlayer(item, 'videos', youtubeUrl(item, 'videos'), play);
+    buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(features[index].id === item.id)));
+    if (poster.dataset.video === item.id) return;
+    const high = `https://i.ytimg.com/vi/${item.id}/maxresdefault.jpg`;
+    const standard = safeHttps(item.thumbnail) || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
+    poster.dataset.video = item.id;
+    poster.hidden = true;
+    poster.onload = () => {
+      if (poster.naturalWidth < 400 && poster.src === high && high !== standard) poster.src = standard;
+      else poster.hidden = false;
+    };
+    poster.onerror = () => {
+      if (poster.src === high && high !== standard) poster.src = standard;
+      else poster.hidden = true;
+    };
+    poster.src = high;
+  }
+  controls.dataset.signature = signature;
+  controls.replaceChildren(...buttons);
+  controls.hidden = features.length < 2;
   content.hidden = false;
   intro.hidden = true;
-  showcase.setAttribute('data-has-feature', '');
-
-  if (poster.dataset.video === featured.id) return;
-  const high = `https://i.ytimg.com/vi/${featured.id}/maxresdefault.jpg`;
-  const standard = `https://i.ytimg.com/vi/${featured.id}/hqdefault.jpg`;
-  poster.dataset.video = featured.id;
-  poster.hidden = true;
-  poster.onload = () => {
-    if (poster.naturalWidth < 400 && poster.src === high) poster.src = standard;
-    else poster.hidden = false;
-  };
-  poster.onerror = () => {
-    if (poster.src === high) poster.src = standard;
-    else poster.hidden = true;
-  };
-  poster.src = high;
+  select(features.find(item => item.id === featuredVideoId));
 }
 
 function setupShelf(section) {
@@ -305,81 +339,6 @@ function safeHttps(value) {
   return null;
 }
 
-function updateAvatar(container, source) {
-  const avatar = container.querySelector('img');
-  const fallback = avatar.previousElementSibling;
-  const image = safeHttps(source);
-  if (!image || avatar.src === image) return;
-  avatar.onload = () => { fallback.hidden = true; };
-  avatar.onerror = () => { avatar.hidden = true; fallback.hidden = false; };
-  fallback.hidden = false;
-  avatar.hidden = false;
-  avatar.src = image;
-}
-
-function renderProfile(section, channel) {
-  if (!channel?.profile) return;
-  const { profile } = channel;
-  const title = section.querySelector('[data-profile-title]');
-  const handle = section.querySelector('[data-profile-handle]');
-  const about = section.querySelector('[data-profile-about]');
-  if (profile.name && title.textContent !== profile.name) title.textContent = profile.name;
-  if (profile.handle && handle.textContent !== profile.handle) handle.textContent = profile.handle;
-  const description = typeof profile.description === 'string' ? profile.description.trim() : '';
-  if (about.textContent !== description) about.textContent = description;
-  about.hidden = !description;
-
-  updateAvatar(section.querySelector('[data-profile-avatar]'), profile.avatar);
-
-  const list = section.querySelector('[data-profile-links]');
-  const used = new Set([...section.querySelectorAll('.screen-profile a')]
-    .filter(link => !list.contains(link)).map(link => link.href.replace(/\/$/, '')));
-  const links = (Array.isArray(profile.links) ? profile.links : []).flatMap(link => {
-    const url = safeHttps(link.url);
-    if (!url || typeof link.title !== 'string' || !link.title.trim()) return [];
-    const key = url.replace(/\/$/, '');
-    if (used.has(key)) return [];
-    const source = new URL(url);
-    const host = source.hostname.replace(/^www\./, '');
-    const channelPaths = [`/channel/${section.dataset.youtubeChannel}`, `/${profile.handle}`];
-    if (host === 'youtube.com' && source.searchParams.has('sub_confirmation') &&
-        channelPaths.some(path => path.toLowerCase() === source.pathname.toLowerCase())) return [];
-    used.add(key);
-    return [{ url, title: link.title, mark: platformMarks.get(host) }];
-  });
-  const signature = JSON.stringify(links);
-  if (list.dataset.signature !== signature && !list.contains(document.activeElement)) {
-    list.replaceChildren(...links.map(link => externalLink(link.mark ? link.title : `${link.title} ↗`, link.url, 'screen-source', link.mark)));
-    list.dataset.signature = signature;
-    list.hidden = !links.length;
-  }
-}
-
-function markCurrentChannel() {
-  for (const link of directoryLinks) {
-    if (link.hash === location.hash) {
-      link.setAttribute('aria-current', 'location');
-      link.setAttribute('data-current', '');
-    } else {
-      link.removeAttribute('aria-current');
-      link.removeAttribute('data-current');
-    }
-  }
-}
-
-addEventListener('hashchange', markCurrentChannel);
-markCurrentChannel();
-
-function renderDirectory(channels) {
-  for (const link of directoryLinks) {
-    const channel = channels.find(entry => entry.slug === link.dataset.directoryChannel);
-    if (!channel?.profile) continue;
-    const label = link.querySelector('[data-directory-name]');
-    if (channel.profile.name) label.textContent = channel.profile.name;
-    updateAvatar(link.querySelector('[data-directory-avatar]'), channel.profile.avatar);
-  }
-}
-
 function searchTerm(value) {
   return value.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 }
@@ -387,13 +346,10 @@ function searchTerm(value) {
 function buildSearchEntries(channels) {
   const matches = [];
   for (const channel of channels) {
-    const name = channel.profile?.name || channel.name;
-    if (!name || !/^[a-z0-9-]+$/.test(channel.slug)) continue;
-    matches.push({ title: name, label: 'Channel', url: `/${channel.slug}/` });
     for (const [field, id, label, path] of [['videos', videoId, 'Video', 'watch?v='], ['playlists', playlistId, 'Playlist', 'playlist?list=']]) {
       for (const item of (channel[field] ?? [])) {
         if (!id.test(item.id) || typeof item.title !== 'string') continue;
-        matches.push({ title: item.title, label: `${name} · ${label}`, item, field, url: `${yt}/${path}${item.id}` });
+        matches.push({ title: item.title, label, item: { ...item, channel: 'VARTA' }, field, url: `${yt}/${path}${item.id}` });
       }
     }
   }
@@ -477,11 +433,15 @@ function setupSearch() {
 
 const updateSearch = setupSearch();
 
+function vartaLibrary(entries) {
+  return entries.filter(item => !retiredChannels.has(item.channel?.toLowerCase()));
+}
+
 function updateContinue() {
   const section = document.querySelector('[data-continue-shelf]');
   if (!section || player?.open) return;
   const items = section.querySelector('[data-continue-items]');
-  const history = library.history.slice(0, 8);
+  const history = vartaLibrary(library.history).slice(0, 8);
   const signature = JSON.stringify(history);
   if (items.dataset.signature === signature || items.contains(document.activeElement)) return;
   items.replaceChildren(...history.map(item => renderCard(item, 'videos', 'h3')));
@@ -512,7 +472,7 @@ function setupLibrary() {
           showPlayer(item, item.field, url, toggle);
         });
       }
-      const label = [item.channel, history ? `Resume at ${displayTime(item.position)}` : item.field === 'videos' ? 'Video' : 'Playlist'].filter(Boolean).join(' · ');
+      const label = history ? `Resume at ${displayTime(item.position)}` : item.field === 'videos' ? 'Video' : 'Playlist';
       title.append(element('span', '', item.title), element('small', '', label));
       const remove = element('button', 'screen-icon-button screen-dialog-close', '×');
       remove.type = 'button';
@@ -529,8 +489,8 @@ function setupLibrary() {
   }
 
   function renderLibrary() {
-    fill(historyList, library.history, true);
-    fill(savedList, library.saved, false);
+    fill(historyList, vartaLibrary(library.history), true);
+    fill(savedList, vartaLibrary(library.saved), false);
   }
 
   toggle.hidden = false;
@@ -558,7 +518,7 @@ function showSharedTitle(channels) {
   const channel = channels.find(entry => entry[field]?.some(item => item.id === id));
   const item = channel?.[field].find(title => title.id === id);
   if (!item || item.embeddable === false || player?.open) return;
-  showPlayer({ ...item, channel: channel.profile?.name || channel.name }, field, youtubeUrl(item, field), document.querySelector('[data-screen-library]'));
+  showPlayer({ ...item, channel: 'VARTA' }, field, youtubeUrl(item, field), document.querySelector('[data-screen-library]'));
 }
 
 for (const section of profileSections) {
@@ -569,17 +529,21 @@ for (const section of profileSections) {
 setupLibrary();
 updateContinue();
 
-function render(section, channels) {
-  const { screenChannel, screenField: field } = section.dataset;
-  const source = channels.find(channel => channel.slug === screenChannel);
+function render(section, source) {
+  const { screenField: field, screenOrder } = section.dataset;
   const idPattern = field === 'videos' ? videoId : playlistId;
   const items = (source?.[field] ?? []).filter(item => idPattern.test(item.id) && typeof item.title === 'string')
-    .map(item => ({ ...item, channel: source?.profile?.name || source?.name }));
-  if (field === 'videos') items.sort((first, second) => (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0));
+    .map(item => ({ ...item, channel: 'VARTA' }));
+  if (field === 'videos') items.sort(latestFirst);
   const status = section.querySelector('[data-screen-status]');
   const results = section.querySelector('[data-screen-results]');
   const unavailable = !source || source[field] === null || source[`${field}Delayed`];
-  const content = items.slice(0, 15);
+  const ranked = screenOrder === 'popular' ? mostWatched(items) : items;
+  const content = ranked.slice(0, 18);
+  if (screenOrder === 'popular') {
+    section.hidden = !content.length;
+    document.querySelector('[data-popular-nav]').hidden = section.hidden;
+  } else if (field === 'playlists') section.hidden = !unavailable && !content.length;
   const signature = JSON.stringify(content);
   if (results.dataset.signature !== signature && !results.contains(document.activeElement) && !player?.open) {
     const headingTag = section.querySelector('.screen-section-heading h2') ? 'h3' : 'h4';
@@ -603,22 +567,18 @@ async function refresh() {
     const response = await fetch('/api/uploads', { signal: AbortSignal.timeout(18000) });
     if (!response.ok) throw new Error('Feed unavailable');
     const { channels } = await response.json();
-    catalogue = channels;
-    renderShowcase(channels);
-    renderDirectory(channels);
-    updateSearch(channels);
-    sections.forEach(section => render(section, channels));
-    profileSections.forEach(section => renderProfile(section, channels.find(channel => channel.slug === section.dataset.screenProfile)));
-    showSharedTitle(channels);
-    for (const link of document.querySelectorAll('[data-channel-analytics]')) {
-      const channel = channels.find(item => item.slug === link.dataset.channelAnalytics);
-      if (/^UC[\w-]{22}$/.test(channel?.id ?? '')) link.href = `https://studio.youtube.com/channel/${channel.id}/analytics`;
-    }
+    const source = channels.find(channel => channel.id === vartaId);
+    if (!source) throw new Error('VARTA feed unavailable');
+    catalogue = [source];
+    renderShowcase(source);
+    updateSearch(catalogue);
+    sections.forEach(section => render(section, source));
+    showSharedTitle(catalogue);
   } catch {
     updateSearch(null);
     for (const section of sections) {
       const status = section.querySelector('[data-screen-status]');
-      status.textContent = 'This feed is temporarily unavailable. Open the channel on YouTube for the latest.';
+      status.textContent = 'Feed temporarily unavailable';
       status.hidden = false;
     }
   } finally {
