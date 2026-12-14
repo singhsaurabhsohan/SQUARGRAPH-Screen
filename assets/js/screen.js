@@ -1,5 +1,5 @@
 import { library, trackPlayback } from './screen-library.js?v=1';
-import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=2';
+import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=3';
 
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
@@ -109,7 +109,7 @@ function showPlayer(item, type, source, trigger) {
   const actions = element('div', 'screen-player-actions');
   actions.append(saveButton(item, type));
   if (isVideo) {
-    const likes = createYouTubeControl('video', item.id, externalLink('Like on YouTube ↗', source, 'screen-button screen-button--outline'));
+    const likes = createYouTubeControl('video', item.id, externalLink('Open on YouTube ↗', source, 'screen-button screen-button--outline'));
     likes.setAttribute('data-player-youtube', '');
     actions.append(likes);
     const next = nextVideo(item.id);
