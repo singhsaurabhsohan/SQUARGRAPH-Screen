@@ -21,8 +21,7 @@
 .screen-header { position: sticky; z-index: 4; top: 0; }
 .screen-header-inner { display: flex; align-items: center; gap: 20px; min-height: var(--screen-header-height); }
 .varta-brand { display: inline-flex; flex: none; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; }
-.varta-mark { position: relative; display: block; width: 42px; aspect-ratio: 1; overflow: hidden; border-radius: 11px; background: #101115; }
-.varta-mark img { position: absolute; top: 50%; left: 50%; width: 350%; max-width: none; height: auto; transform: translate(-50%, -36%); }
+.varta-mark { display: block; flex: none; width: 42px; height: auto; }
 .varta-wordmark { display: grid; gap: 3px; font-size: 20px; line-height: 1; font-weight: 700; letter-spacing: .24em; }
 .varta-wordmark small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 9px; letter-spacing: .03em; white-space: nowrap; }
 .varta-squargraph-logo { width: 78px; height: auto; filter: brightness(0) invert(1); }
@@ -138,7 +137,7 @@
   .screen-nav { display: none; }
   .screen-header-actions { margin-left: auto; }
   .screen-header .varta-wordmark { font-size: 17px; }
-  .screen-header .varta-mark { width: 34px; border-radius: 9px; }
+  .screen-header .varta-mark { width: 34px; }
   .screen-header-actions { gap: 4px; }
   .screen-shelf-controls .screen-shelf-arrow { width: 34px; height: 34px; }
 }
