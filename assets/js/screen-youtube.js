@@ -63,18 +63,21 @@ export function createYouTubeControl(kind, id, fallback) {
   wrapper.className = 'screen-youtube-control';
   const action = document.createElement('button');
   action.type = 'button';
-  action.className = 'screen-button screen-button--outline';
+  action.className = 'screen-button screen-button--primary';
   const status = document.createElement('span');
   status.className = 'screen-action-status';
   status.setAttribute('role', 'status');
   status.hidden = true;
   const isChannel = kind === 'channel';
   let active = null;
+  let stateUnavailable = false;
   let generation = 0;
   function update() {
-    action.textContent = isChannel ? active ? 'Subscribed on YouTube' : 'Subscribe on YouTube' : active ? 'Liked on YouTube' : 'Like on YouTube';
-    if (!isChannel) action.setAttribute('aria-pressed', String(active === true));
-    action.disabled = active === null || (isChannel && active === true);
+    const label = isChannel ? (active ? 'Subscribed' : 'Subscribe') : (active ? 'Liked' : 'Like');
+    action.textContent = stateUnavailable ? `Retry ${label.toLowerCase()}` : label;
+    if (!isChannel && !stateUnavailable) action.setAttribute('aria-pressed', String(active === true));
+    else action.removeAttribute('aria-pressed');
+    action.disabled = !stateUnavailable && (active === null || (isChannel && active === true));
   }
   async function check() {
     if (!wrapper.isConnected) {
@@ -82,11 +85,11 @@ export function createYouTubeControl(kind, id, fallback) {
       return;
     }
     const token = ++generation;
-    fallback.hidden = isChannel && account.connected;
-    if (!isChannel) fallback.textContent = account.connected ? 'Open on YouTube ↗' : 'Like on YouTube ↗';
+    status.hidden = true;
     action.hidden = !account.connected;
     if (!account.connected) return;
     active = null;
+    stateUnavailable = false;
     update();
     try {
       const data = await call(`state?${new URLSearchParams({ kind, id })}`);
@@ -95,27 +98,32 @@ export function createYouTubeControl(kind, id, fallback) {
       update();
     } catch {
       if (token !== generation) return;
-      fallback.hidden = false;
-      action.hidden = true;
+      stateUnavailable = true;
+      status.textContent = isChannel ? 'Could not check your subscription.' : 'Could not check your like.';
+      status.hidden = false;
+      update();
     }
   }
   action.addEventListener('click', async () => {
+    if (stateUnavailable) return check();
     if (active === null || (isChannel && active)) return;
+    const token = ++generation;
     action.disabled = true;
     status.hidden = true;
     try {
       const result = await call('action', { kind, id, liked: !active });
+      if (token !== generation) return;
       active = result.active;
       status.textContent = isChannel ? 'Subscribed on YouTube.' : active ? 'Liked on YouTube.' : 'Like removed on YouTube.';
     } catch {
-      fallback.hidden = false;
+      if (token !== generation) return;
       status.textContent = 'YouTube could not save the change. Please try again.';
     }
     status.hidden = false;
     update();
   });
   action.hidden = true;
-  wrapper.append(fallback, action, status);
+  wrapper.append(action, fallback, status);
   changes.addEventListener('change', check);
   wrapper.disposeYouTube = () => changes.removeEventListener('change', check);
   queueMicrotask(check);
