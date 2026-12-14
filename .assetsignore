@@ -1,5 +1,8 @@
-.git/
+.git
 .gitignore
+.env*
+.dev.vars*
+.wrangler/
 api/
 workers/
 node_modules/

@@ -10,6 +10,17 @@ Cloudflare serves the production pages and redirects `/api/uploads` to the exist
 
 Serve the repository root to inspect the static pages. Use `vercel dev` to also run the live feed endpoint locally. This includes making upstream YouTube requests.
 
+## YouTube account connection
+
+My List and Continue watching use browser storage. They work without a Screen account. The optional account connection authorizes YouTube subscriptions and video likes on the viewer’s selected YouTube channel.
+
+1. In the Google Cloud account that will own Screen, enable YouTube Data API v3 and configure the OAuth consent screen, including `https://watch.squargraph.com/privacy/` as the privacy link. Add test users until the app can be published with the requested scope.
+2. Create a **Web application** OAuth client for Screen. Set the authorized redirect URI to `https://watch.squargraph.com/api/youtube/callback`. Screen requests `https://www.googleapis.com/auth/youtube.force-ssl` for the two YouTube actions.
+3. Add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and a randomly generated `SCREEN_OAUTH_KEY` of at least 32 characters as secrets on the Cloudflare Worker serving `watch.squargraph.com`. Keep them out of source, browser code, and deployment logs.
+4. With an approved test account, connect from My Screen, verify which YouTube channel is shown, and manually trigger a subscription and a like. Check both results on YouTube and verify that Disconnect removes the Screen session. Complete any Google verification required before opening access to the public.
+
+The app keeps the access token in a host-scoped, encrypted, HTTP-only cookie. Sessions expire after at most one hour. With no matching secrets, viewers can still follow the links to perform these actions on YouTube.
+
 ## AxisChronicle production archive
 
 
