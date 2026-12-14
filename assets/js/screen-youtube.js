@@ -1,4 +1,12 @@
 const endpoint = '/api/youtube/';
+const connectionMessages = new Map([
+  ['retry-sign-in', 'The sign-in session expired or was interrupted. Start the connection again in this tab.'],
+  ['permission-needed', 'Approve the YouTube permission on Google’s consent screen to connect.'],
+  ['client-config', 'Google rejected Screen’s OAuth client credentials. The site administrator needs to check the Google client configuration.'],
+  ['api-disabled', 'YouTube Data API v3 is disabled for Screen. The site administrator needs to enable it in Google Cloud.'],
+  ['channel-needed', 'Choose a Google account with an active YouTube channel.'],
+  ['channel-check-failed', 'Screen could not load your YouTube channel. Open YouTube with the same account to check your channel, then try connecting again.'],
+]);
 let account = { available: false, connected: false };
 const changes = new EventTarget();
 
@@ -44,9 +52,7 @@ export function setupYouTubeAccount(container) {
   call('session').then(data => {
     setAccount(data);
     if (feedback && !data.connected) {
-      status.textContent = feedback === 'channel-needed' ? 'Choose a Google account with an active YouTube channel.'
-        : feedback === 'permission-needed' ? 'YouTube permission is needed for in-page likes and subscriptions.'
-        : 'YouTube was not connected.';
+      status.textContent = connectionMessages.get(feedback) || 'YouTube could not complete the connection. Please try again.';
     }
   }).catch(render);
   return Boolean(feedback);

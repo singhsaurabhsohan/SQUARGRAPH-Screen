@@ -1,5 +1,5 @@
 import { library, trackPlayback } from './screen-library.js?v=1';
-import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=1';
+import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=2';
 
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
