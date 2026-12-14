@@ -137,13 +137,13 @@
 @media (max-width: 480px) {
   .screen-nav { display: none; }
   .screen-header-actions { margin-left: auto; }
-  .screen-header .varta-wordmark { font-size: 17px; }
-  .screen-header .varta-mark { width: 34px; }
   .screen-header-actions { gap: 4px; }
   .screen-shelf-controls .screen-shelf-arrow { width: 34px; height: 34px; }
 }
 @media (max-width: 350px) {
   .screen-header-inner { flex-wrap: wrap; }
+  .screen-header .varta-wordmark { font-size: 18px; }
+  .screen-header .varta-mark { width: 36px; }
   .varta-channel-bar .screen-profile-actions, .varta-channel-bar .screen-youtube-control { flex-wrap: wrap; }
 }
 
