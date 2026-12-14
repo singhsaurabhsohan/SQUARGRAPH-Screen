@@ -22,9 +22,10 @@
 .screen-header-inner { display: flex; align-items: center; gap: 20px; min-height: var(--screen-header-height); }
 .varta-brand { display: inline-flex; flex: none; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; }
 .varta-mark { position: relative; display: block; width: 42px; aspect-ratio: 1; overflow: hidden; border-radius: 11px; background: #101115; }
-.varta-mark img { position: absolute; top: 50%; left: 50%; width: 303%; max-width: none; height: auto; transform: translate(-50%, -36%); }
+.varta-mark img { position: absolute; top: 50%; left: 50%; width: 350%; max-width: none; height: auto; transform: translate(-50%, -36%); }
 .varta-wordmark { display: grid; gap: 3px; font-size: 20px; line-height: 1; font-weight: 700; letter-spacing: .24em; }
-.varta-wordmark small { color: var(--muted); font-size: 9px; letter-spacing: .03em; white-space: nowrap; }
+.varta-wordmark small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 9px; letter-spacing: .03em; white-space: nowrap; }
+.varta-squargraph-logo { width: 78px; height: auto; filter: brightness(0) invert(1); }
 .screen-nav { display: flex; align-items: center; gap: 16px; margin-left: auto; }
 .screen-nav-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none; }
 .screen-nav-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
@@ -119,6 +120,9 @@
 .varta-footer-links { flex-wrap: wrap; gap: 6px 15px; margin-left: auto; font-size: 13px; color: var(--muted); }
 .varta-footer-links a { display: inline-flex; align-items: center; min-height: 32px; text-decoration: none; }
 .varta-footer-links a:hover { color: var(--ink); text-decoration: underline; }
+.varta-copyright { display: flex; align-items: center; gap: 6px; }
+.varta-copyright a { display: inline-flex; align-items: center; min-height: 32px; }
+.varta-copyright .varta-squargraph-logo { width: 94px; }
 
 @media (max-width: 760px) {
   .screen-header-inner { gap: 10px; }
