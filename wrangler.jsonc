@@ -2,6 +2,7 @@
   "name": "axischronicle",
   "main": "workers/screen.js",
   "compatibility_date": "2026-06-03",
+  "keep_vars": true,
   "routes": [
     { "pattern": "watch.squargraph.com", "custom_domain": true }
   ],

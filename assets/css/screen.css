@@ -41,6 +41,7 @@
 .screen-header-actions { display: flex; align-items: center; gap: 6px; }
 .screen-icon-button { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--screen-panel); color: var(--ink); cursor: pointer; font: 700 18px Satoshi, sans-serif; line-height: 1; }
 .screen-icon-button:hover { background: var(--screen-hover); }
+.screen-library-toggle { width: auto; padding-inline: 10px; font-size: 13px; white-space: nowrap; }
 .screen-search-toggle span { position: relative; display: block; width: 14px; height: 14px; margin: -2px 2px 0 0; border: 1.8px solid currentColor; border-radius: 50%; }
 .screen-search-toggle span::after { position: absolute; right: -5px; bottom: -3px; width: 7px; height: 1.8px; border-radius: 1px; background: currentColor; transform: rotate(47deg); content: ''; }
 .screen-theme span { display: block; font: 400 20px/1 system-ui, sans-serif; }
@@ -165,8 +166,11 @@
   .screen-showcase-actions { margin-top: 9px; }
   .screen-showcase-description { -webkit-line-clamp: 1; }
 }
+@media (max-width: 480px) {
+  .screen-nav { display: none; }
+  .screen-header-actions { margin-left: auto; }
+}
 @media (max-width: 420px) {
-  .screen-nav-link { font-size: 12px; }
   .screen-header .axis-brand img { width: 97px; }
   .screen-header .axis-brand span { font-size: 11px; }
   .screen-header-actions { gap: 4px; }
@@ -176,12 +180,11 @@
   .screen-shelf-controls .screen-shelf-arrow { width: 34px; height: 34px; }
   .screen-channel-view { padding-inline: 7px; font-size: 12px; }
 }
-@media (max-width: 360px) {
-  .screen-nav { display: none; }
-  .screen-header-actions { margin-left: auto; }
+@media (max-width: 375px) {
+  .screen-header-inner { flex-wrap: wrap; }
+  .screen-header .axis-brand span { display: none; }
 }
 
-.screen-library-toggle span { width: 12px; height: 16px; background: currentColor; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 73%, 0 100%); }
 .screen-profile-actions, .screen-tile-actions, .screen-player-actions, .screen-library-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .screen-profile-actions { justify-content: flex-end; }
 .screen-youtube-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -213,8 +216,4 @@
   .screen-profile-actions { grid-column: 2 / -1; justify-content: flex-start; margin-top: 5px; }
   .screen-profile { grid-template-columns: auto minmax(0, 1fr); }
   .screen-profile-actions .screen-button { font-size: 12px; min-height: 37px; padding-inline: 7px; }
-}
-@media (max-width: 420px) {
-  .screen-nav { display: none; }
-  .screen-header-actions { margin-left: auto; }
 }
