@@ -1,3 +1,5 @@
+import { screenIcon } from './screen-icons.js';
+
 const endpoint = '/api/youtube/';
 const connectionMessages = new Map([
   ['retry-sign-in', 'The sign-in session expired or was interrupted. Start the connection again in this tab.'],
@@ -74,7 +76,8 @@ export function createYouTubeControl(kind, id, fallback) {
   let generation = 0;
   function update() {
     const label = isChannel ? (active ? 'Subscribed' : 'Subscribe') : (active ? 'Liked' : 'Like');
-    action.textContent = stateUnavailable ? `Retry ${label.toLowerCase()}` : label;
+    action.replaceChildren(screenIcon(isChannel ? (active ? 'check' : 'bell') : 'like'),
+      document.createTextNode(stateUnavailable ? `Retry ${label.toLowerCase()}` : label));
     if (!isChannel && !stateUnavailable) action.setAttribute('aria-pressed', String(active === true));
     else action.removeAttribute('aria-pressed');
     action.disabled = !stateUnavailable && (active === null || (isChannel && active === true));
