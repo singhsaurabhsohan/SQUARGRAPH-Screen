@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" fill="none">
+  <defs>
+    <linearGradient id="coralGrad" x1="480" y1="220" x2="720" y2="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2683E"/>
+      <stop offset="100%" stop-color="#C94822"/>
+    </linearGradient>
+    <linearGradient id="boneGrad" x1="280" y1="220" x2="520" y2="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF9F6"/>
+      <stop offset="100%" stop-color="#E6E2DA"/>
+    </linearGradient>
+    <filter id="foldShadow" filterUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+      <feDropShadow dx="10" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <line x1="744" y1="189" x2="478" y2="811" stroke="url(#coralGrad)" stroke-width="196" stroke-linecap="round"/>
+  <line x1="256" y1="189" x2="522" y2="811" stroke="url(#boneGrad)" stroke-width="196" stroke-linecap="round" filter="url(#foldShadow)"/>
+</svg>
