@@ -89,6 +89,7 @@ export function createYouTubeControl(kind, id, fallback) {
     }
     const token = ++generation;
     status.hidden = true;
+    status.classList.remove('screen-visually-hidden');
     action.hidden = !account.connected;
     if (!account.connected) return;
     active = null;
@@ -113,10 +114,12 @@ export function createYouTubeControl(kind, id, fallback) {
     const token = ++generation;
     action.disabled = true;
     status.hidden = true;
+    status.classList.remove('screen-visually-hidden');
     try {
       const result = await call('action', { kind, id, liked: !active });
       if (token !== generation) return;
       active = result.active;
+      status.classList.add('screen-visually-hidden');
       status.textContent = isChannel ? 'Subscribed on YouTube.' : active ? 'Liked on YouTube.' : 'Like removed on YouTube.';
     } catch {
       if (token !== generation) return;
