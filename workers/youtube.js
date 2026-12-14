@@ -64,8 +64,10 @@ async function unseal(secret, purpose, value) {
   }
 }
 
-function provider(url, init = {}) {
-  return fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(10000) });
+async function provider(url, init = {}) {
+  const response = await fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(10000) });
+  if (response.status >= 300 && response.status < 400) throw new Error('Unexpected redirect from Google');
+  return response;
 }
 
 async function yt(session, endpoint, params = {}, method = 'GET', body) {
