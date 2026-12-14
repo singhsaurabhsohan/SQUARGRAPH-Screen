@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
   <script src="/assets/js/screen-theme.js?v=2"></script>
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=6">
+  <link rel="stylesheet" href="/assets/css/screen.css?v=7">
   <script type="module" src="/assets/js/screen.js?v=6"></script>
 </head>
 <body>
@@ -34,7 +34,7 @@
         <a class="screen-nav-link" href="/#channels">Channels</a>
       </nav>
       <div class="screen-header-actions">
-        <button class="screen-icon-button screen-library-toggle" type="button" data-screen-library hidden aria-label="My Screen" title="My Screen"><span aria-hidden="true"></span></button>
+        <button class="screen-icon-button screen-library-toggle" type="button" data-screen-library aria-haspopup="dialog" hidden>My Screen</button>
         <button class="screen-icon-button screen-search-toggle" type="button" data-screen-search hidden aria-label="Search Screen"><span aria-hidden="true"></span></button>
         <button class="screen-icon-button screen-theme" type="button" data-screen-theme hidden aria-label="Light theme"><span aria-hidden="true"></span></button>
       </div>
@@ -136,6 +136,15 @@
       <form method="dialog"><button class="screen-icon-button screen-dialog-close" type="submit" aria-label="Close My Screen">×</button></form>
     </div>
     <div class="screen-library-body">
+      <section class="screen-library-group" aria-labelledby="screen-connection-title" data-youtube-account>
+        <h3 id="screen-connection-title">YouTube account</h3>
+        <p class="screen-status" data-youtube-account-status role="status">Open YouTube to subscribe and like.</p>
+        <div class="screen-library-account-actions">
+          <a class="screen-button screen-button--primary" data-youtube-connect href="/api/youtube/connect" hidden>Connect YouTube with Google</a>
+          <button class="screen-button screen-button--outline" data-youtube-disconnect type="button" hidden>Disconnect YouTube</button>
+          <a class="screen-source" href="/privacy/">Screen privacy</a>
+        </div>
+      </section>
       <section class="screen-library-group" aria-labelledby="screen-resume-title">
         <h3 id="screen-resume-title">Continue watching</h3>
         <p class="screen-status" data-history-empty>Videos you start will appear here on this device.</p>
@@ -145,15 +154,6 @@
         <h3 id="screen-list-title">My List</h3>
         <p class="screen-status" data-saved-empty>Save titles to watch later on this device.</p>
         <ul class="screen-library-items" data-library-saved></ul>
-      </section>
-      <section class="screen-library-group" aria-labelledby="screen-connection-title" data-youtube-account>
-        <h3 id="screen-connection-title">YouTube account</h3>
-        <p class="screen-status" data-youtube-account-status role="status">Open YouTube to subscribe and like.</p>
-        <div class="screen-library-account-actions">
-          <a class="screen-button screen-button--primary" data-youtube-connect href="/api/youtube/connect" hidden>Connect YouTube with Google</a>
-          <button class="screen-button screen-button--outline" data-youtube-disconnect type="button" hidden>Disconnect YouTube</button>
-          <a class="screen-source" href="/privacy/">Screen privacy</a>
-        </div>
       </section>
     </div>
   </dialog>
