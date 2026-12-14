@@ -89,6 +89,16 @@ function redirectHome(path, status, headers) {
   return new Response(null, { status: 303, headers });
 }
 
+async function accountFailure(response) {
+  const { error } = await response.json().catch(() => ({}));
+  const reason = error?.errors?.[0]?.reason;
+  const detail = error?.details?.find(item => item.domain === 'googleapis.com')?.reason;
+  if (reason === 'accessNotConfigured' || detail === 'SERVICE_DISABLED') return 'api-disabled';
+  if (reason === 'insufficientPermissions' || detail === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT') return 'permission-needed';
+  if (reason === 'youtubeSignupRequired' || reason === 'NoLinkedYouTubeAccount') return 'channel-needed';
+  return 'channel-check-failed';
+}
+
 async function begin(url, env) {
   const verifier = base64(crypto.getRandomValues(new Uint8Array(32)));
   const state = base64(crypto.getRandomValues(new Uint8Array(32)));
@@ -112,24 +122,30 @@ async function finish(request, url, env) {
   const code = url.searchParams.get('code');
   const headers = secureHeaders();
   setCookie(headers, oauthCookie, '', 0);
-  if (!state || state.state !== url.searchParams.get('state') || !code || code.length > 4096) {
-    return redirectHome(state?.path, 'not-connected', headers);
-  }
+  if (!state || state.state !== url.searchParams.get('state')) return redirectHome(state?.path, 'retry-sign-in', headers);
+  if (url.searchParams.get('error') === 'access_denied') return redirectHome(state.path, 'permission-needed', headers);
+  if (!code || code.length > 4096) return redirectHome(state.path, 'not-connected', headers);
   try {
     const exchange = await provider('https://oauth2.googleapis.com/token', {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
         code, code_verifier: state.verifier, grant_type: 'authorization_code', redirect_uri: callback }),
     });
-    if (!exchange.ok) return redirectHome(state.path, 'not-connected', headers);
     const token = await exchange.json();
-    if (typeof token.access_token !== 'string' || !token.scope?.split(/\s+/).includes(scope)) {
+    if (!exchange.ok) {
+      const reason = token?.error;
+      if (reason === 'invalid_client' || reason === 'unauthorized_client') return redirectHome(state.path, 'client-config', headers);
+      if (reason === 'invalid_grant') return redirectHome(state.path, 'retry-sign-in', headers);
+      return redirectHome(state.path, 'not-connected', headers);
+    }
+    if (typeof token.access_token !== 'string' || !token.access_token) return redirectHome(state.path, 'not-connected', headers);
+    if (token.scope !== undefined && !String(token.scope).split(/\s+/).includes(scope)) {
       return redirectHome(state.path, 'permission-needed', headers);
     }
     const lifetime = Math.min(3600, Number(token.expires_in) - 15);
     if (!Number.isFinite(lifetime) || lifetime <= 0) return redirectHome(state.path, 'not-connected', headers);
     const account = await yt({ token: token.access_token }, 'channels', { part: 'snippet', mine: 'true', maxResults: '1' });
-    if (!account.ok) return redirectHome(state.path, 'not-connected', headers);
+    if (!account.ok) return redirectHome(state.path, await accountFailure(account), headers);
     const channel = (await account.json()).items?.[0];
     if (!channel?.snippet?.title) return redirectHome(state.path, 'channel-needed', headers);
     const session = await seal(env.SCREEN_OAUTH_KEY, sessionCookie, {
