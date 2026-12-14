@@ -19,8 +19,8 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
   <script src="/assets/js/screen-theme.js?v=2"></script>
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=5">
-  <script type="module" src="/assets/js/screen.js?v=5"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=6">
+  <script type="module" src="/assets/js/screen.js?v=6"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -34,20 +34,26 @@
         <a class="screen-nav-link" href="/#channels">Channels</a>
       </nav>
       <div class="screen-header-actions">
+        <button class="screen-icon-button screen-library-toggle" type="button" data-screen-library hidden aria-label="My Screen" title="My Screen"><span aria-hidden="true"></span></button>
         <button class="screen-icon-button screen-search-toggle" type="button" data-screen-search hidden aria-label="Search Screen"><span aria-hidden="true"></span></button>
         <button class="screen-icon-button screen-theme" type="button" data-screen-theme hidden aria-label="Light theme"><span aria-hidden="true"></span></button>
       </div>
     </div>
   </header>
   <main id="main" class="screen-main">
-    <section class="axis-shell screen-channel screen-channel--page" id="axis-chronicle" aria-labelledby="axis-chronicle-title" data-screen-profile="axis-chronicle">
+    <section class="axis-shell screen-channel screen-channel--page" id="axis-chronicle" aria-labelledby="axis-chronicle-title" data-screen-profile="axis-chronicle" data-youtube-channel="UCwUs6lYQBYzfP1yheQXip4A">
       <header class="screen-profile" id="film">
         <div class="screen-avatar screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>AC</span><img alt="" width="72" height="72" loading="lazy" hidden></div>
         <div class="screen-profile-copy">
           <h1 id="axis-chronicle-title" data-profile-title>AxisChronicle</h1>
           <p class="screen-handle" data-profile-handle>@Axis.Chronicle</p>
         </div>
-        <a class="screen-button screen-button--outline screen-channel-view" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A">Open on YouTube <span aria-hidden="true">↗</span></a>
+        <div class="screen-profile-actions">
+          <a class="screen-button screen-button--outline screen-channel-view" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A">Open on YouTube <span aria-hidden="true">↗</span></a>
+          <span data-subscribe-channel>
+            <a class="screen-button screen-button--outline" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A?sub_confirmation=1" target="_blank" rel="noopener noreferrer">Subscribe on YouTube</a>
+          </span>
+        </div>
         <details class="screen-about" open>
           <summary>About <span class="screen-visually-hidden">AxisChronicle</span></summary>
           <p class="screen-profile-about" data-profile-about hidden></p>
@@ -99,6 +105,7 @@
         </nav>
         <nav class="axis-footer-links" aria-label="Policies">
           <h2>Policies</h2>
+          <a href="/privacy/">Screen Privacy</a>
           <a href="https://squargraph.com/privacy-policy">Privacy Policy</a>
           <a href="https://squargraph.com/terms-of-use">Terms of Use</a>
           <a href="https://squargraph.com/refund-policy">Refund &amp; Cancellation Policy</a>
@@ -122,6 +129,33 @@
       <input id="screen-search-input" type="search" placeholder="Search videos, playlists or channels" data-search-input autocomplete="off" autofocus>
       <p class="screen-status" data-search-status role="status" hidden></p>
       <ul class="screen-search-results" data-search-results></ul>
+    </div>
+  </dialog>
+  <dialog class="screen-search-dialog screen-library-dialog" data-library-dialog aria-labelledby="screen-library-title">
+    <div class="screen-dialog-heading">
+      <h2 id="screen-library-title">My Screen</h2>
+      <form method="dialog"><button class="screen-icon-button screen-dialog-close" type="submit" aria-label="Close My Screen">×</button></form>
+    </div>
+    <div class="screen-library-body">
+      <section class="screen-library-group" aria-labelledby="screen-resume-title">
+        <h3 id="screen-resume-title">Continue watching</h3>
+        <p class="screen-status" data-history-empty>Videos you start will appear here on this device.</p>
+        <ul class="screen-library-items" data-library-history></ul>
+      </section>
+      <section class="screen-library-group" aria-labelledby="screen-list-title">
+        <h3 id="screen-list-title">My List</h3>
+        <p class="screen-status" data-saved-empty>Save titles to watch later on this device.</p>
+        <ul class="screen-library-items" data-library-saved></ul>
+      </section>
+      <section class="screen-library-group" aria-labelledby="screen-connection-title" data-youtube-account>
+        <h3 id="screen-connection-title">YouTube account</h3>
+        <p class="screen-status" data-youtube-account-status role="status">Open YouTube to subscribe and like.</p>
+        <div class="screen-library-account-actions">
+          <a class="screen-button screen-button--primary" data-youtube-connect href="/api/youtube/connect" hidden>Connect YouTube with Google</a>
+          <button class="screen-button screen-button--outline" data-youtube-disconnect type="button" hidden>Disconnect YouTube</button>
+          <a class="screen-source" href="/privacy/">Screen privacy</a>
+        </div>
+      </section>
     </div>
   </dialog>
 </body>

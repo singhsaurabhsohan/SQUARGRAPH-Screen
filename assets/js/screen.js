@@ -1,3 +1,6 @@
+import { library, trackPlayback } from './screen-library.js?v=1';
+import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=1';
+
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
 const directoryLinks = [...document.querySelectorAll('[data-directory-channel]')];
@@ -12,6 +15,9 @@ let requestInProgress = false;
 let lastRefresh = 0;
 let player;
 let lastTrigger;
+let stopTracking;
+let catalogue = [];
+let sharedTitle = new URLSearchParams(location.search);
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -28,17 +34,55 @@ function externalLink(label, url, className = 'screen-source') {
   return link;
 }
 
+function youtubeUrl(item, field) {
+  return `${yt}/${field === 'videos' ? 'watch?v=' : 'playlist?list='}${item.id}`;
+}
+
+function saveButton(item, field) {
+  const button = element('button', 'screen-button screen-button--outline screen-save-button');
+  button.type = 'button';
+  button.dataset.saveKey = `${field}:${item.id}`;
+  button.setAttribute('aria-label', `My List: ${item.title}`);
+  function update(saved) {
+    button.textContent = saved ? 'Saved' : 'My List +';
+    button.setAttribute('aria-pressed', String(saved));
+  }
+  update(library.has(item, field));
+  button.addEventListener('click', () => update(library.toggle(item, field)));
+  return button;
+}
+
+function displayTime(seconds) {
+  const total = Math.floor(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function nextVideo(id) {
+  const channel = catalogue.find(entry => entry.videos?.some(item => item.id === id));
+  if (!channel) return null;
+  const items = [...channel.videos].sort((first, second) => (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0));
+  const next = items.slice(items.findIndex(item => item.id === id) + 1).find(item => item.embeddable !== false && videoId.test(item.id));
+  return next ? { ...next, channel: channel.profile?.name || channel.name } : null;
+}
+
 function showPlayer(item, type, source, trigger) {
   if (!player) {
     player = element('dialog', 'screen-player');
     player.setAttribute('aria-labelledby', 'screen-player-title');
     player.addEventListener('close', () => {
+      stopTracking?.();
+      stopTracking = undefined;
+      player.querySelector('[data-player-youtube]')?.disposeYouTube?.();
       player.replaceChildren();
-      if (lastTrigger?.isConnected) lastTrigger.focus();
+      updateContinue();
+      (lastTrigger?.isConnected ? lastTrigger : document.querySelector('[data-screen-library]'))?.focus();
     });
     document.body.append(player);
   }
-  lastTrigger = trigger;
+  if (!player.open) lastTrigger = trigger;
+  stopTracking?.();
+  stopTracking = undefined;
+  player.querySelector('[data-player-youtube]')?.disposeYouTube?.();
   const header = element('div', 'screen-player-header');
   const title = element('h2', '', item.title);
   title.id = 'screen-player-title';
@@ -49,18 +93,54 @@ function showPlayer(item, type, source, trigger) {
   close.addEventListener('click', () => player.close());
   header.append(title, close);
   const embed = element('iframe', 'screen-player-frame');
-  embed.src = type === 'videos' ? `${yt}/embed/${item.id}` : `${yt}/embed/videoseries?list=${item.id}`;
+  const isVideo = type === 'videos';
+  const embedUrl = new URL(isVideo ? `${yt}/embed/${item.id}` : `${yt}/embed/videoseries?list=${item.id}`);
+  const resume = isVideo ? library.position(item) : 0;
+  if (isVideo) {
+    embedUrl.searchParams.set('enablejsapi', '1');
+    embedUrl.searchParams.set('origin', location.origin);
+    if (resume > 0) embedUrl.searchParams.set('start', String(resume));
+  }
+  embed.src = embedUrl.href;
   embed.title = `YouTube player for ${item.title}`;
   embed.referrerPolicy = 'strict-origin-when-cross-origin';
   embed.allow = 'encrypted-media; picture-in-picture; fullscreen';
   embed.allowFullscreen = true;
-  player.replaceChildren(header, embed, externalLink('Open on YouTube ↗', source, 'screen-player-source'));
-  player.showModal();
+  const actions = element('div', 'screen-player-actions');
+  actions.append(saveButton(item, type));
+  if (isVideo) {
+    const likes = createYouTubeControl('video', item.id, externalLink('Like on YouTube ↗', source, 'screen-button screen-button--outline'));
+    likes.setAttribute('data-player-youtube', '');
+    actions.append(likes);
+    const next = nextVideo(item.id);
+    if (next) {
+      const button = element('button', 'screen-button screen-button--outline', 'Up next');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Up next: ${next.title}`);
+      button.addEventListener('click', () => showPlayer(next, 'videos', youtubeUrl(next, 'videos'), lastTrigger));
+      actions.append(button);
+    }
+  } else actions.append(externalLink('Open on YouTube ↗', source, 'screen-button screen-button--outline'));
+  if (navigator.clipboard?.writeText) {
+    const copy = element('button', 'screen-button screen-button--outline', 'Copy link');
+    copy.type = 'button';
+    copy.addEventListener('click', async () => {
+      const url = new URL('/', location.origin);
+      url.searchParams.set(isVideo ? 'watch' : 'playlist', item.id);
+      try { await navigator.clipboard.writeText(url.href); copy.textContent = 'Copied'; }
+      catch { copy.textContent = 'Could not copy'; }
+    });
+    actions.append(copy);
+  }
+  player.replaceChildren(header, embed, actions);
+  if (!player.open) player.showModal();
+  else close.focus();
+  if (isVideo) stopTracking = trackPlayback(embed, item);
 }
 
 function renderCard(item, type, headingTag) {
   const video = type === 'videos';
-  const source = video ? `${yt}/watch?v=${item.id}` : `${yt}/playlist?list=${item.id}`;
+  const source = youtubeUrl(item, type);
   const article = element('article', 'screen-tile');
   const canEmbed = item.embeddable !== false;
   const cover = canEmbed ? element('button', 'screen-tile-cover') : externalLink('', source, 'screen-tile-cover');
@@ -91,7 +171,17 @@ function renderCard(item, type, headingTag) {
   if (Number.isFinite(item.views)) details.push(`${numbers.format(item.views)} YouTube ${item.views === 1 ? 'view' : 'views'}`);
   if (Number.isFinite(item.count)) details.push(`${numbers.format(item.count)} ${item.count === 1 ? 'video' : 'videos'}`);
   if (details.length) body.append(element('p', 'screen-tile-details', details.join(' · ')));
-  if (canEmbed) body.append(externalLink('YouTube ↗', source, 'screen-tile-source'));
+  if (item.position > 0 && item.duration > item.position) {
+    const progress = element('progress', 'screen-tile-progress');
+    progress.max = item.duration;
+    progress.value = item.position;
+    progress.setAttribute('aria-label', `Viewing progress for ${item.title}`);
+    body.append(progress);
+  }
+  const actions = element('div', 'screen-tile-actions');
+  actions.append(saveButton(item, type));
+  if (canEmbed) actions.append(externalLink('YouTube ↗', source, 'screen-tile-source'));
+  body.append(actions);
   article.append(cover, body);
   return article;
 }
@@ -353,11 +443,106 @@ function setupSearch() {
 
 const updateSearch = setupSearch();
 
+function updateContinue() {
+  const section = document.querySelector('[data-continue-shelf]');
+  if (!section || player?.open) return;
+  const items = section.querySelector('[data-continue-items]');
+  const history = library.history.slice(0, 8);
+  const signature = JSON.stringify(history);
+  if (items.dataset.signature === signature || items.contains(document.activeElement)) return;
+  items.replaceChildren(...history.map(item => renderCard(item, 'videos', 'h3')));
+  section.hidden = !history.length;
+  items.dataset.signature = signature;
+}
+
+function setupLibrary() {
+  const toggle = document.querySelector('[data-screen-library]');
+  const dialog = document.querySelector('[data-library-dialog]');
+  if (!toggle || !dialog) return;
+  const historyList = dialog.querySelector('[data-library-history]');
+  const savedList = dialog.querySelector('[data-library-saved]');
+  const openOnReturn = setupYouTubeAccount(dialog.querySelector('[data-youtube-account]'));
+
+  function fill(list, entries, history) {
+    const empty = dialog.querySelector(history ? '[data-history-empty]' : '[data-saved-empty]');
+    empty.hidden = !!entries.length;
+    list.replaceChildren(...entries.map(item => {
+      const row = element('li', 'screen-library-item');
+      const isPlayback = item.embeddable !== false;
+      const url = youtubeUrl(item, item.field);
+      const title = isPlayback ? element('button', 'screen-search-result') : externalLink('', url, 'screen-search-result');
+      if (isPlayback) {
+        title.type = 'button';
+        title.addEventListener('click', () => {
+          dialog.close();
+          showPlayer(item, item.field, url, toggle);
+        });
+      }
+      const label = [item.channel, history ? `Resume at ${displayTime(item.position)}` : item.field === 'videos' ? 'Video' : 'Playlist'].filter(Boolean).join(' · ');
+      title.append(element('span', '', item.title), element('small', '', label));
+      const remove = element('button', 'screen-icon-button screen-dialog-close', '×');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `Remove ${item.title} ${history ? 'from Continue watching' : 'from My List'}`);
+      remove.addEventListener('click', () => {
+        if (history) library.clear(item.id);
+        else library.toggle(item, item.field);
+        renderLibrary();
+        (list.querySelector('button') || dialog.querySelector('button')).focus();
+      });
+      row.append(title, remove);
+      return row;
+    }));
+  }
+
+  function renderLibrary() {
+    fill(historyList, library.history, true);
+    fill(savedList, library.saved, false);
+  }
+
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => { renderLibrary(); dialog.showModal(); });
+  dialog.addEventListener('close', () => { if (!player?.open) toggle.focus(); });
+  document.addEventListener('screen-library-change', event => {
+    if (event.detail === 'history') updateContinue();
+    else {
+      const saved = new Set(library.saved.map(item => `${item.field}:${item.id}`));
+      for (const control of document.querySelectorAll('[data-save-key]')) {
+        const active = saved.has(control.dataset.saveKey);
+        control.setAttribute('aria-pressed', String(active));
+        control.textContent = active ? 'Saved' : 'My List +';
+      }
+    }
+    if (dialog.open && !dialog.contains(document.activeElement)) renderLibrary();
+  });
+  if (openOnReturn) { renderLibrary(); dialog.showModal(); }
+}
+
+function showSharedTitle(channels) {
+  if (!sharedTitle) return;
+  const field = sharedTitle.has('watch') ? 'videos' : 'playlists';
+  const id = sharedTitle.get(field === 'videos' ? 'watch' : 'playlist');
+  sharedTitle = null;
+  if (!id || !(field === 'videos' ? videoId : playlistId).test(id)) return;
+  const channel = channels.find(entry => entry[field]?.some(item => item.id === id));
+  const item = channel?.[field].find(title => title.id === id);
+  if (!item || item.embeddable === false || player?.open) return;
+  showPlayer({ ...item, channel: channel.profile?.name || channel.name }, field, youtubeUrl(item, field), document.querySelector('[data-screen-library]'));
+}
+
+for (const section of profileSections) {
+  const subscription = section.querySelector('[data-subscribe-channel]');
+  const fallback = subscription?.querySelector('a');
+  if (fallback) subscription.replaceChildren(createYouTubeControl('channel', section.dataset.youtubeChannel, fallback));
+}
+setupLibrary();
+updateContinue();
+
 function render(section, channels) {
   const { screenChannel, screenField: field } = section.dataset;
   const source = channels.find(channel => channel.slug === screenChannel);
   const idPattern = field === 'videos' ? videoId : playlistId;
-  const items = (source?.[field] ?? []).filter(item => idPattern.test(item.id) && typeof item.title === 'string');
+  const items = (source?.[field] ?? []).filter(item => idPattern.test(item.id) && typeof item.title === 'string')
+    .map(item => ({ ...item, channel: source?.profile?.name || source?.name }));
   if (field === 'videos') items.sort((first, second) => (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0));
   const status = section.querySelector('[data-screen-status]');
   const results = section.querySelector('[data-screen-results]');
@@ -386,11 +571,13 @@ async function refresh() {
     const response = await fetch('/api/uploads', { signal: AbortSignal.timeout(18000) });
     if (!response.ok) throw new Error('Feed unavailable');
     const { channels } = await response.json();
+    catalogue = channels;
     renderShowcase(channels);
     renderDirectory(channels);
     updateSearch(channels);
     sections.forEach(section => render(section, channels));
     profileSections.forEach(section => renderProfile(section, channels.find(channel => channel.slug === section.dataset.screenProfile)));
+    showSharedTitle(channels);
     for (const link of document.querySelectorAll('[data-channel-analytics]')) {
       const channel = channels.find(item => item.slug === link.dataset.channelAnalytics);
       if (/^UC[\w-]{22}$/.test(channel?.id ?? '')) link.href = `https://studio.youtube.com/channel/${channel.id}/analytics`;

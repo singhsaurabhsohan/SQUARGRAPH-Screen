@@ -9,6 +9,6 @@
     "directory": ".",
     "binding": "ASSETS",
     "html_handling": "force-trailing-slash",
-    "run_worker_first": ["/api/uploads", "/api/uploads/"]
+    "run_worker_first": ["/api/uploads", "/api/uploads/", "/api/youtube/*"]
   }
 }

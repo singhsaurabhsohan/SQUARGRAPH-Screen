@@ -180,3 +180,41 @@
   .screen-nav { display: none; }
   .screen-header-actions { margin-left: auto; }
 }
+
+.screen-library-toggle span { width: 12px; height: 16px; background: currentColor; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 73%, 0 100%); }
+.screen-profile-actions, .screen-tile-actions, .screen-player-actions, .screen-library-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.screen-profile-actions { justify-content: flex-end; }
+.screen-youtube-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.screen-action-status { color: var(--muted); font-size: 12px; }
+.screen-player-actions { padding: 8px 11px 10px; }
+.screen-player-actions .screen-button { min-height: 36px; padding-inline: 9px; }
+.screen-tile-actions { gap: 8px; margin-top: 4px; }
+.screen-tile-actions .screen-save-button { min-height: 31px; padding-inline: 7px; font-size: 11px; }
+.screen-save-button[aria-pressed="true"] { color: var(--screen-on-accent); background: var(--screen-accent); }
+.screen-save-button[aria-pressed="true"]:hover { filter: brightness(1.08); }
+.screen-tile-progress { display: block; width: 100%; height: 5px; margin: 5px 0 6px; accent-color: var(--screen-accent); }
+.screen-continue { margin-top: 18px; }
+.screen-continue h2 { font-size: 17px; margin: 0 0 4px; }
+.screen-library-body { padding: 0 11px 10px; }
+.screen-library-group { padding: 9px 0; }
+.screen-library-group + .screen-library-group { border-top: 1px solid var(--line); }
+.screen-library-group h3 { margin: 0 0 4px; font-size: 15px; }
+.screen-library-items { list-style: none; padding: 0; margin: 0; }
+.screen-library-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px; border-bottom: 1px solid var(--line); }
+.screen-library-item .screen-search-result { border-bottom: 0; }
+.screen-library-item .screen-dialog-close { margin-inline-end: 3px; width: 33px; height: 33px; }
+.screen-library-account-actions { margin-top: 7px; gap: 10px; }
+.screen-library-account-actions .screen-button { min-height: 34px; }
+.screen-privacy { max-width: 740px; }
+.screen-privacy h1 { margin: 0 0 12px; font-size: clamp(24px, 4vw, 34px); }
+.screen-privacy h2 { margin-top: 22px; font-size: 18px; }
+.screen-privacy p { max-width: 70ch; }
+@media (max-width: 720px) {
+  .screen-profile-actions { grid-column: 2 / -1; justify-content: flex-start; margin-top: 5px; }
+  .screen-profile { grid-template-columns: auto minmax(0, 1fr); }
+  .screen-profile-actions .screen-button { font-size: 12px; min-height: 37px; padding-inline: 7px; }
+}
+@media (max-width: 420px) {
+  .screen-nav { display: none; }
+  .screen-header-actions { margin-left: auto; }
+}

@@ -1,8 +1,4 @@
-const channels = [
-  { slug: 'axis-chronicle', name: 'AxisChronicle', handle: '@Axis.Chronicle', id: 'UCwUs6lYQBYzfP1yheQXip4A' },
-  { slug: 'stargazing-lens', name: 'Stargazing Lens', handle: '@StargazingLens', id: 'UCDrnq0pGrWmOD9dsD9UwVBA' },
-  { slug: 'verveaevum', name: 'Verveaevum', handle: '@theverveaevum', id: 'UCXbwAzVrTpQ8-w-YKnKs5ag' },
-];
+const channels = require('../assets/data/youtube-channels.json');
 const youtube = 'https://www.youtube.com';
 const channelIdPattern = /^UC[\w-]{22}$/;
 const videoIdPattern = /^[\w-]{11}$/;
