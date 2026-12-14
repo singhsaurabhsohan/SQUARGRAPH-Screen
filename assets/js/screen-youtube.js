@@ -1,3 +1,5 @@
+import { screenIcon } from './screen-icons.js';
+
 const endpoint = '/api/youtube/';
 const connectionMessages = new Map([
   ['retry-sign-in', 'The sign-in session expired or was interrupted. Start the connection again in this tab.'],
@@ -74,7 +76,8 @@ export function createYouTubeControl(kind, id, fallback) {
   let generation = 0;
   function update() {
     const label = isChannel ? (active ? 'Subscribed' : 'Subscribe') : (active ? 'Liked' : 'Like');
-    action.textContent = stateUnavailable ? `Retry ${label.toLowerCase()}` : label;
+    action.replaceChildren(screenIcon(isChannel ? (active ? 'check' : 'bell') : 'like'),
+      document.createTextNode(stateUnavailable ? `Retry ${label.toLowerCase()}` : label));
     if (!isChannel && !stateUnavailable) action.setAttribute('aria-pressed', String(active === true));
     else action.removeAttribute('aria-pressed');
     action.disabled = !stateUnavailable && (active === null || (isChannel && active === true));
@@ -86,6 +89,7 @@ export function createYouTubeControl(kind, id, fallback) {
     }
     const token = ++generation;
     status.hidden = true;
+    status.classList.remove('screen-visually-hidden');
     action.hidden = !account.connected;
     if (!account.connected) return;
     active = null;
@@ -110,10 +114,12 @@ export function createYouTubeControl(kind, id, fallback) {
     const token = ++generation;
     action.disabled = true;
     status.hidden = true;
+    status.classList.remove('screen-visually-hidden');
     try {
       const result = await call('action', { kind, id, liked: !active });
       if (token !== generation) return;
       active = result.active;
+      status.classList.add('screen-visually-hidden');
       status.textContent = isChannel ? 'Subscribed on YouTube.' : active ? 'Liked on YouTube.' : 'Like removed on YouTube.';
     } catch {
       if (token !== generation) return;

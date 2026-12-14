@@ -1,5 +1,6 @@
 import { library, trackPlayback } from './screen-library.js?v=1';
-import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=3';
+import { screenIcon } from './screen-icons.js';
+import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=4';
 
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
@@ -9,6 +10,9 @@ const numbers = new Intl.NumberFormat(document.documentElement.lang);
 const dates = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
 const refreshDelay = 5 * 60 * 1000;
 const yt = 'https://www.youtube.com';
+const platformMarks = new Map([
+  ['instagram.com', 'instagram'], ['youtube.com', 'youtube'], ['youtu.be', 'youtube'], ['studio.youtube.com', 'youtubestudio'],
+]);
 const videoId = /^[\w-]{11}$/;
 const playlistId = /^[\w-]{10,100}$/;
 let requestInProgress = false;
@@ -26,12 +30,27 @@ function element(tag, className, text) {
   return node;
 }
 
-function externalLink(label, url, className = 'screen-source') {
-  const link = element('a', className, label);
+function externalLink(label, url, className = 'screen-source', mark) {
+  const link = element('a', className, mark ? undefined : label);
   link.href = url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
+  if (mark) {
+    link.classList.add('screen-mark-button');
+    link.setAttribute('aria-label', label);
+    link.title = label;
+    link.append(screenIcon(mark));
+  }
   return link;
+}
+
+function iconButton(mark, label) {
+  const button = element('button', 'screen-button screen-button--outline screen-mark-button');
+  button.type = 'button';
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.append(screenIcon(mark));
+  return button;
 }
 
 function youtubeUrl(item, field) {
@@ -39,17 +58,17 @@ function youtubeUrl(item, field) {
 }
 
 function saveButton(item, field) {
-  const button = element('button', 'screen-button screen-button--outline screen-save-button');
-  button.type = 'button';
+  const button = iconButton('bookmark', `My List: ${item.title}`);
+  button.classList.add('screen-save-button');
   button.dataset.saveKey = `${field}:${item.id}`;
-  button.setAttribute('aria-label', `My List: ${item.title}`);
-  function update(saved) {
-    button.textContent = saved ? 'Saved' : 'My List +';
-    button.setAttribute('aria-pressed', String(saved));
-  }
-  update(library.has(item, field));
-  button.addEventListener('click', () => update(library.toggle(item, field)));
+  updateSaveButton(button, library.has(item, field));
+  button.addEventListener('click', () => updateSaveButton(button, library.toggle(item, field)));
   return button;
+}
+
+function updateSaveButton(button, saved) {
+  button.title = saved ? 'Remove from My List' : 'Save to My List';
+  button.setAttribute('aria-pressed', String(saved));
 }
 
 function displayTime(seconds) {
@@ -108,29 +127,35 @@ function showPlayer(item, type, source, trigger) {
   embed.allowFullscreen = true;
   const actions = element('div', 'screen-player-actions');
   actions.append(saveButton(item, type));
+  const sourceLink = externalLink('Open on YouTube', source, 'screen-button screen-button--outline', 'youtube');
   if (isVideo) {
-    const likes = createYouTubeControl('video', item.id, externalLink('Open on YouTube ↗', source, 'screen-button screen-button--outline'));
+    const likes = createYouTubeControl('video', item.id, sourceLink);
     likes.setAttribute('data-player-youtube', '');
     actions.append(likes);
     const next = nextVideo(item.id);
     if (next) {
-      const button = element('button', 'screen-button screen-button--outline', 'Up next');
-      button.type = 'button';
-      button.setAttribute('aria-label', `Up next: ${next.title}`);
+      const button = iconButton('next', `Up next: ${next.title}`);
       button.addEventListener('click', () => showPlayer(next, 'videos', youtubeUrl(next, 'videos'), lastTrigger));
       actions.append(button);
     }
-  } else actions.append(externalLink('Open on YouTube ↗', source, 'screen-button screen-button--outline'));
+  } else actions.append(sourceLink);
   if (navigator.clipboard?.writeText) {
-    const copy = element('button', 'screen-button screen-button--outline', 'Copy link');
-    copy.type = 'button';
+    const copy = iconButton('link', 'Copy link');
+    const feedback = element('span', 'screen-action-status');
+    feedback.setAttribute('role', 'status');
     copy.addEventListener('click', async () => {
       const url = new URL('/', location.origin);
       url.searchParams.set(isVideo ? 'watch' : 'playlist', item.id);
-      try { await navigator.clipboard.writeText(url.href); copy.textContent = 'Copied'; }
-      catch { copy.textContent = 'Could not copy'; }
+      try {
+        await navigator.clipboard.writeText(url.href);
+        feedback.textContent = 'Link copied';
+        copy.replaceChildren(screenIcon('check'));
+      } catch {
+        feedback.textContent = 'Could not copy';
+        copy.replaceChildren(screenIcon('link'));
+      }
     });
-    actions.append(copy);
+    actions.append(copy, feedback);
   }
   player.replaceChildren(header, embed, actions);
   if (!player.open) player.showModal();
@@ -163,14 +188,20 @@ function renderCard(item, type, headingTag) {
   cover.append(thumbnail, icon);
   const body = element('div', 'screen-tile-body');
   body.append(element(headingTag, '', item.title));
-  const details = [];
+  const details = element('p', 'screen-tile-details');
   if (item.published) {
     const date = new Date(item.published);
-    if (!Number.isNaN(date.valueOf())) details.push(dates.format(date));
+    if (!Number.isNaN(date.valueOf())) details.append(element('span', '', dates.format(date)));
   }
-  if (Number.isFinite(item.views)) details.push(`${numbers.format(item.views)} YouTube ${item.views === 1 ? 'view' : 'views'}`);
-  if (Number.isFinite(item.count)) details.push(`${numbers.format(item.count)} ${item.count === 1 ? 'video' : 'videos'}`);
-  if (details.length) body.append(element('p', 'screen-tile-details', details.join(' · ')));
+  const total = video ? item.views : item.count;
+  if (Number.isFinite(total)) {
+    const label = video ? (total === 1 ? 'YouTube view' : 'YouTube views') : (total === 1 ? 'video' : 'videos');
+    const metric = element('span', 'screen-tile-metric');
+    metric.append(screenIcon(video ? 'views' : 'playlist'), document.createTextNode(numbers.format(total)),
+      element('span', 'screen-visually-hidden', ` ${label}`));
+    details.append(metric);
+  }
+  if (details.childElementCount) body.append(details);
   if (item.position > 0 && item.duration > item.position) {
     const progress = element('progress', 'screen-tile-progress');
     progress.max = item.duration;
@@ -180,7 +211,7 @@ function renderCard(item, type, headingTag) {
   }
   const actions = element('div', 'screen-tile-actions');
   actions.append(saveButton(item, type));
-  if (canEmbed) actions.append(externalLink('YouTube ↗', source, 'screen-tile-source'));
+  if (canEmbed) actions.append(externalLink(`Open ${item.title} on YouTube`, source, 'screen-tile-source', 'youtube'));
   body.append(actions);
   article.append(cover, body);
   return article;
@@ -205,13 +236,9 @@ function renderShowcase(channels) {
   }
   const meta = showcase.querySelector('[data-showcase-meta]');
   const title = showcase.querySelector('[data-showcase-title]');
-  const description = showcase.querySelector('[data-showcase-description]');
   const play = showcase.querySelector('[data-showcase-play]');
-  const summary = typeof featured.description === 'string' ? featured.description.trim().split(/\n\s*\n/, 1)[0] : '';
-  meta.textContent = `Latest release · ${featured.channel}`;
+  meta.textContent = featured.channel;
   title.textContent = featured.title;
-  description.textContent = summary;
-  description.hidden = !summary;
   play.setAttribute('aria-label', `Watch ${featured.title}`);
   play.onclick = () => showPlayer(featured, 'videos', `${yt}/watch?v=${featured.id}`, play);
   content.hidden = false;
@@ -305,17 +332,24 @@ function renderProfile(section, channel) {
   updateAvatar(section.querySelector('[data-profile-avatar]'), profile.avatar);
 
   const list = section.querySelector('[data-profile-links]');
-  const used = new Set([...list.parentElement.querySelectorAll('a')]
-    .filter(link => !list.contains(link)).map(link => link.href));
+  const used = new Set([...section.querySelectorAll('.screen-profile a')]
+    .filter(link => !list.contains(link)).map(link => link.href.replace(/\/$/, '')));
   const links = (Array.isArray(profile.links) ? profile.links : []).flatMap(link => {
     const url = safeHttps(link.url);
-    if (!url || used.has(url) || typeof link.title !== 'string' || !link.title.trim()) return [];
-    used.add(url);
-    return [{ url, title: link.title }];
+    if (!url || typeof link.title !== 'string' || !link.title.trim()) return [];
+    const key = url.replace(/\/$/, '');
+    if (used.has(key)) return [];
+    const source = new URL(url);
+    const host = source.hostname.replace(/^www\./, '');
+    const channelPaths = [`/channel/${section.dataset.youtubeChannel}`, `/${profile.handle}`];
+    if (host === 'youtube.com' && source.searchParams.has('sub_confirmation') &&
+        channelPaths.some(path => path.toLowerCase() === source.pathname.toLowerCase())) return [];
+    used.add(key);
+    return [{ url, title: link.title, mark: platformMarks.get(host) }];
   });
   const signature = JSON.stringify(links);
   if (list.dataset.signature !== signature && !list.contains(document.activeElement)) {
-    list.replaceChildren(...links.map(link => externalLink(`${link.title} ↗`, link.url)));
+    list.replaceChildren(...links.map(link => externalLink(link.mark ? link.title : `${link.title} ↗`, link.url, 'screen-source', link.mark)));
     list.dataset.signature = signature;
     list.hidden = !links.length;
   }
@@ -507,9 +541,7 @@ function setupLibrary() {
     else {
       const saved = new Set(library.saved.map(item => `${item.field}:${item.id}`));
       for (const control of document.querySelectorAll('[data-save-key]')) {
-        const active = saved.has(control.dataset.saveKey);
-        control.setAttribute('aria-pressed', String(active));
-        control.textContent = active ? 'Saved' : 'My List +';
+        updateSaveButton(control, saved.has(control.dataset.saveKey));
       }
     }
     if (dialog.open && !dialog.contains(document.activeElement)) renderLibrary();
@@ -556,8 +588,8 @@ function render(section, channels) {
     shelfUpdates.get(section)();
   }
   const message = unavailable
-    ? `${content.length ? 'Some updates are delayed.' : 'This feed is temporarily unavailable.'} Open the channel on YouTube for the latest.`
-    : content.length ? '' : `No public ${field} yet`;
+    ? (content.length ? 'Updates delayed' : 'Feed temporarily unavailable')
+    : content.length ? '' : `No ${field} yet`;
   section.toggleAttribute('data-media-empty', !unavailable && content.length === 0);
   if (status.textContent !== message) status.textContent = message;
   status.hidden = !message;
