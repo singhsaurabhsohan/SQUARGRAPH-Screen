@@ -1,6 +1,6 @@
 import { handleYouTube } from './youtube.js';
 
-const uploadFeed = 'https://axischronicle.vercel.app/api/uploads';
+const uploadFeed = 'https://squargraph-screen.vercel.app/api/uploads';
 
 export default {
   async fetch(request, env) {
