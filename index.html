@@ -3,257 +3,132 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111713">
-  <meta name="color-scheme" content="light dark">
-  <title>SQUARGRAPH™ Screen</title>
-  <meta name="description" content="Films, videos and playlists from AxisChronicle, Stargazing Lens and Verveaevum.">
+  <meta name="theme-color" content="#09090b">
+  <title>VARTA by SQUARGRAPH™</title>
+  <meta name="description" content="Watch VARTA by SQUARGRAPH™. Browse the latest VARTA films, popular videos, and playlists.">
   <link rel="canonical" href="https://watch.squargraph.com/">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="SQUARGRAPH™ Screen">
-  <meta property="og:title" content="SQUARGRAPH™ Screen">
-  <meta property="og:description" content="Films, videos and playlists from AxisChronicle, Stargazing Lens and Verveaevum.">
+  <meta property="og:title" content="VARTA by SQUARGRAPH™">
+  <meta property="og:description" content="Watch VARTA’s latest films, videos, and playlists.">
   <meta property="og:url" content="https://watch.squargraph.com/">
-  <meta property="og:image" content="https://watch.squargraph.com/assets/images/screen-hero.webp">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" type="image/png" href="/favicon-g-v2.png">
-  <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
-  <script src="/assets/js/screen-theme.js?v=2"></script>
+  <meta property="og:image" content="https://watch.squargraph.com/assets/logo/varta.jpg">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/jpeg" href="/assets/logo/varta.jpg">
+  <link rel="apple-touch-icon" href="/assets/logo/varta.jpg">
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=8">
-  <script type="module" src="/assets/js/screen.js?v=9"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=10">
+  <script type="module" src="/assets/js/screen.js?v=10"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="axis-header screen-header">
     <div class="axis-shell screen-header-inner">
-      <a class="axis-brand" href="/" aria-label="SQUARGRAPH™ Screen home">
-        <img src="/logo-g-v2.webp" alt="SQUARGRAPH™" width="247" height="28">
-        <span>Screen</span>
-      </a>
+      <a class="varta-brand" href="/" aria-label="VARTA by SQUARGRAPH™ home">
+          <span class="varta-mark" aria-hidden="true"><img src="/assets/logo/varta.jpg" alt="" width="512" height="512"></span>
+          <span class="varta-wordmark">VARTA<small>by SQUARGRAPH™</small></span>
+        </a>
       <nav class="screen-nav" aria-label="Primary">
-        <a class="screen-nav-link" href="#channels">Channels</a>
+        <a class="screen-nav-link" href="#latest">Videos</a>
+        <a class="screen-nav-link" href="#popular" data-popular-nav hidden>Popular</a>
       </nav>
       <div class="screen-header-actions">
         <button class="screen-icon-button screen-library-toggle" type="button" data-screen-library aria-haspopup="dialog" hidden>My Screen</button>
-        <button class="screen-icon-button screen-search-toggle" type="button" data-screen-search hidden aria-label="Search Screen"><span aria-hidden="true"></span></button>
-        <button class="screen-icon-button screen-theme" type="button" data-screen-theme hidden aria-label="Light theme"><span aria-hidden="true"></span></button>
+        <button class="screen-icon-button screen-search-toggle" type="button" data-screen-search hidden aria-label="Search VARTA" title="Search VARTA"><span aria-hidden="true"></span></button>
       </div>
     </div>
   </header>
-  <main id="main" class="screen-main">
-    <section class="screen-hero axis-shell" aria-labelledby="screen-title" data-screen-showcase>
-      <h1 id="screen-title" class="screen-visually-hidden">SQUARGRAPH™ Screen</h1>
-      <div class="screen-hero-inner">
-        <figure class="screen-hero-visual" aria-hidden="true">
-          <img src="/assets/images/screen-hero.webp" alt="" width="1440" height="960" fetchpriority="high" decoding="async">
-          <img class="screen-showcase-poster" data-showcase-poster alt="" width="1280" height="720" decoding="async" hidden>
-        </figure>
+  <main id="main" class="screen-main varta-main">
+    <h1 class="screen-visually-hidden">VARTA by SQUARGRAPH™</h1>
+    <section id="film" class="screen-hero" aria-label="Featured videos" data-screen-showcase>
+      <figure class="screen-hero-visual" aria-hidden="true">
+        <img src="/assets/images/screen-hero.webp" alt="" width="1440" height="960" fetchpriority="high" decoding="async">
+        <img class="screen-showcase-poster" data-showcase-poster alt="" width="1280" height="720" decoding="async" hidden>
+      </figure>
+      <div class="axis-shell screen-hero-inner">
         <div class="screen-hero-copy">
           <div data-showcase-intro>
-            <h2>Explore Screen</h2>
-            <a href="#channels" class="screen-button screen-button--primary">Browse channels <span aria-hidden="true">↓</span></a>
+            <h2>VARTA</h2>
+            <a href="#latest" class="screen-button screen-button--primary"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#play"></use></svg>Browse videos</a>
           </div>
           <div data-showcase-content hidden>
             <p class="screen-showcase-meta" data-showcase-meta></p>
             <h2 data-showcase-title></h2>
             <div class="screen-showcase-actions">
-              <button class="screen-button screen-button--primary screen-watch-button" type="button" data-showcase-play><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#play"></use></svg>Watch</button>
+              <button class="screen-button screen-button--primary" type="button" data-showcase-play><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#play"></use></svg>Watch</button>
             </div>
           </div>
+          <div class="screen-feature-controls" data-showcase-controls role="group" aria-label="Choose a featured video" hidden></div>
         </div>
       </div>
     </section>
-    <section class="screen-continue axis-shell" data-continue-shelf aria-labelledby="screen-continue-title" hidden>
-      <h2 id="screen-continue-title">Continue watching</h2>
-      <div class="screen-shelf" data-continue-items tabindex="0" role="group" aria-labelledby="screen-continue-title"></div>
-    </section>
-    <section class="screen-directory axis-shell" id="channels" aria-labelledby="channels-label">
-      <h2 id="channels-label">Channels</h2>
-      <nav class="screen-channel-index" aria-label="Jump to a channel">
-        <a href="#axis-chronicle" data-directory-channel="axis-chronicle">
-          <span class="screen-avatar screen-directory-avatar" data-directory-avatar aria-hidden="true"><span>AC</span><img alt="" width="30" height="30" hidden></span>
-          <span data-directory-name>AxisChronicle</span><span class="screen-directory-arrow" aria-hidden="true">↓</span>
-        </a>
-        <a href="#stargazing-lens" data-directory-channel="stargazing-lens">
-          <span class="screen-avatar screen-directory-avatar" data-directory-avatar aria-hidden="true"><span>SL</span><img alt="" width="30" height="30" hidden></span>
-          <span data-directory-name>Stargazing Lens</span><span class="screen-directory-arrow" aria-hidden="true">↓</span>
-        </a>
-        <a href="#verveaevum" data-directory-channel="verveaevum">
-          <span class="screen-avatar screen-directory-avatar" data-directory-avatar aria-hidden="true"><span>V</span><img alt="" width="30" height="30" hidden></span>
-          <span data-directory-name>Verveaevum</span><span class="screen-directory-arrow" aria-hidden="true">↓</span>
-        </a>
-      </nav>
-    </section>
-    <section class="axis-shell screen-channel" id="axis-chronicle" aria-labelledby="axis-chronicle-title" data-screen-profile="axis-chronicle" data-youtube-channel="UCwUs6lYQBYzfP1yheQXip4A">
-      <header class="screen-profile">
-        <div class="screen-avatar screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>AC</span><img alt="" width="72" height="72" loading="lazy" hidden></div>
-        <div class="screen-profile-copy">
-          <h2 id="axis-chronicle-title" data-profile-title>AxisChronicle</h2>
-          <p class="screen-handle" data-profile-handle>@Axis.Chronicle</p>
-        </div>
+    <div class="axis-shell varta-catalogue">
+      <div class="varta-channel-bar" data-screen-profile="varta" data-youtube-channel="UCwUs6lYQBYzfP1yheQXip4A">
+        <span class="varta-channel-handle">@watchvarta</span>
         <div class="screen-profile-actions">
-          <a class="screen-button screen-button--outline screen-mark-button" href="/axis-chronicle/" aria-label="View Axis Chronicle channel" title="View Axis Chronicle channel"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#channel"></use></svg></a>
-          <span data-subscribe-channel>
-            <a class="screen-button screen-button--outline screen-mark-button" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A" target="_blank" rel="noopener noreferrer" aria-label="Open on YouTube" title="Open on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          </span>
-          <a class="screen-button screen-button--outline screen-mark-button" href="https://www.instagram.com/axischronicle/" aria-label="Axis Chronicle on Instagram" title="Axis Chronicle on Instagram"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#instagram"></use></svg></a>
+          <span data-subscribe-channel><a class="screen-button screen-button--outline screen-mark-button" href="https://www.youtube.com/@watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on YouTube" title="VARTA on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a></span>
+          <a class="screen-button screen-button--outline screen-mark-button" href="https://www.instagram.com/watchvarta/" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Instagram" title="VARTA on Instagram"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#instagram"></use></svg></a>
         </div>
-        <details class="screen-about">
-          <summary>About <span class="screen-visually-hidden">AxisChronicle</span></summary>
-          <p class="screen-profile-about" data-profile-about hidden></p>
-          <div class="screen-profile-links">
-            <a class="screen-source screen-mark-button" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/about" aria-label="About on YouTube" title="About on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-            <span data-profile-links hidden></span>
-          </div>
-        </details>
-      </header>
-      <div class="screen-media-stack">
-        <section id="axis-chronicle-videos" class="screen-media" aria-labelledby="axis-chronicle-videos-heading" data-screen-channel="axis-chronicle" data-screen-field="videos">
-          <div class="screen-section-heading">
-            <h3 id="axis-chronicle-videos-heading">Latest videos</h3>
-            <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/videos" aria-label="View videos on YouTube" title="View videos on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          </div>
-          <p class="screen-status" data-screen-status role="status">Loading videos…</p>
-          <div class="screen-shelf" data-screen-results></div>
-          <noscript><p>Open YouTube to browse this channel’s videos.</p></noscript>
-        </section>
-        <section id="axis-chronicle-playlists" class="screen-media" aria-labelledby="axis-chronicle-playlists-heading" data-screen-channel="axis-chronicle" data-screen-field="playlists">
-          <div class="screen-section-heading">
-            <h3 id="axis-chronicle-playlists-heading">Playlists</h3>
-            <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/channel/UCwUs6lYQBYzfP1yheQXip4A/playlists" aria-label="View playlists on YouTube" title="View playlists on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          </div>
-          <p class="screen-status" data-screen-status role="status">Loading playlists…</p>
-          <div class="screen-shelf" data-screen-results></div>
-          <noscript><p>Open YouTube to browse this channel’s playlists.</p></noscript>
-        </section>
       </div>
-    </section>
-    <section class="axis-shell screen-channel" id="stargazing-lens" aria-labelledby="stargazing-lens-title" data-screen-profile="stargazing-lens" data-youtube-channel="UCDrnq0pGrWmOD9dsD9UwVBA">
-      <header class="screen-profile">
-        <div class="screen-avatar screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>SL</span><img alt="" width="72" height="72" loading="lazy" hidden></div>
-        <div class="screen-profile-copy">
-          <h2 id="stargazing-lens-title" data-profile-title>Stargazing Lens</h2>
-          <p class="screen-handle" data-profile-handle>@StargazingLens</p>
-        </div>
-        <div class="screen-profile-actions">
-          <a class="screen-button screen-button--outline screen-mark-button" href="/stargazing-lens/" aria-label="View Stargazing Lens channel" title="View Stargazing Lens channel"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#channel"></use></svg></a>
-          <span data-subscribe-channel>
-            <a class="screen-button screen-button--outline screen-mark-button" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA" target="_blank" rel="noopener noreferrer" aria-label="Open on YouTube" title="Open on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          </span>
-        </div>
-        <details class="screen-about">
-          <summary>About <span class="screen-visually-hidden">Stargazing Lens</span></summary>
-          <p class="screen-profile-about" data-profile-about hidden></p>
-          <div class="screen-profile-links">
-            <a class="screen-source screen-mark-button" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/about" aria-label="About on YouTube" title="About on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-            <span data-profile-links hidden></span>
-          </div>
-        </details>
-      </header>
-      <div class="screen-media-stack">
-        <section id="stargazing-lens-videos" class="screen-media" aria-labelledby="stargazing-lens-videos-heading" data-screen-channel="stargazing-lens" data-screen-field="videos">
-          <div class="screen-section-heading">
-            <h3 id="stargazing-lens-videos-heading">Latest videos</h3>
-            <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/videos" aria-label="View videos on YouTube" title="View videos on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          </div>
-          <p class="screen-status" data-screen-status role="status">Loading videos…</p>
-          <div class="screen-shelf" data-screen-results></div>
-          <noscript><p>Open YouTube to browse this channel’s videos.</p></noscript>
-        </section>
-        <section id="stargazing-lens-playlists" class="screen-media" aria-labelledby="stargazing-lens-playlists-heading" data-screen-channel="stargazing-lens" data-screen-field="playlists">
-          <div class="screen-section-heading">
-            <h3 id="stargazing-lens-playlists-heading">Playlists</h3>
-            <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/channel/UCDrnq0pGrWmOD9dsD9UwVBA/playlists" aria-label="View playlists on YouTube" title="View playlists on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          </div>
-          <p class="screen-status" data-screen-status role="status">Loading playlists…</p>
-          <div class="screen-shelf" data-screen-results></div>
-          <noscript><p>Open YouTube to browse this channel’s playlists.</p></noscript>
-        </section>
+      <section class="screen-continue" data-continue-shelf aria-labelledby="screen-continue-title" hidden>
+        <h2 id="screen-continue-title">Continue watching</h2>
+        <div class="screen-shelf" data-continue-items tabindex="0" role="group" aria-labelledby="screen-continue-title"></div>
+      </section>
+    <section class="screen-media" id="latest" aria-labelledby="latest-title" data-screen-channel="varta" data-screen-field="videos">
+      <div class="screen-section-heading">
+        <h2 id="latest-title">Latest</h2>
+        <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/@watchvarta/videos" target="_blank" rel="noopener noreferrer" aria-label="View videos on YouTube" title="View videos on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
       </div>
+      <p class="screen-status" data-screen-status role="status">Loading videos…</p>
+      <div class="screen-shelf" data-screen-results></div>
     </section>
-    <section class="axis-shell screen-channel" id="verveaevum" aria-labelledby="verveaevum-title" data-screen-profile="verveaevum" data-youtube-channel="UCXbwAzVrTpQ8-w-YKnKs5ag">
-      <header class="screen-profile">
-        <div class="screen-avatar screen-profile-avatar" data-profile-avatar aria-hidden="true"><span>V</span><img alt="" width="72" height="72" loading="lazy" hidden></div>
-        <div class="screen-profile-copy">
-          <h2 id="verveaevum-title" data-profile-title>Verveaevum</h2>
-          <p class="screen-handle" data-profile-handle>@theverveaevum</p>
-        </div>
-        <div class="screen-profile-actions">
-          <a class="screen-button screen-button--outline screen-mark-button" href="/verveaevum/" aria-label="View Verveaevum channel" title="View Verveaevum channel"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#channel"></use></svg></a>
-          <span data-subscribe-channel>
-            <a class="screen-button screen-button--outline screen-mark-button" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag" target="_blank" rel="noopener noreferrer" aria-label="Open on YouTube" title="Open on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          </span>
-        </div>
-        <details class="screen-about">
-          <summary>About <span class="screen-visually-hidden">Verveaevum</span></summary>
-          <p class="screen-profile-about" data-profile-about hidden></p>
-          <div class="screen-profile-links">
-            <a class="screen-source screen-mark-button" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/about" aria-label="About on YouTube" title="About on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-            <span data-profile-links hidden></span>
-          </div>
-        </details>
-      </header>
-      <div class="screen-media-stack">
-        <section id="verveaevum-videos" class="screen-media" aria-labelledby="verveaevum-videos-heading" data-screen-channel="verveaevum" data-screen-field="videos">
-          <div class="screen-section-heading">
-            <h3 id="verveaevum-videos-heading">Latest videos</h3>
-            <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/videos" aria-label="View videos on YouTube" title="View videos on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          </div>
-          <p class="screen-status" data-screen-status role="status">Loading videos…</p>
-          <div class="screen-shelf" data-screen-results></div>
-          <noscript><p>Open YouTube to browse this channel’s videos.</p></noscript>
-        </section>
-        <section id="verveaevum-playlists" class="screen-media" aria-labelledby="verveaevum-playlists-heading" data-screen-channel="verveaevum" data-screen-field="playlists">
-          <div class="screen-section-heading">
-            <h3 id="verveaevum-playlists-heading">Playlists</h3>
-            <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/channel/UCXbwAzVrTpQ8-w-YKnKs5ag/playlists" aria-label="View playlists on YouTube" title="View playlists on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          </div>
-          <p class="screen-status" data-screen-status role="status">Loading playlists…</p>
-          <div class="screen-shelf" data-screen-results></div>
-          <noscript><p>Open YouTube to browse this channel’s playlists.</p></noscript>
-        </section>
+    <section class="screen-media" id="popular" aria-labelledby="popular-title" data-screen-channel="varta" data-screen-field="videos" data-screen-order="popular" hidden>
+      <div class="screen-section-heading">
+        <h2 id="popular-title">Most watched</h2>
+        <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/@watchvarta/videos" target="_blank" rel="noopener noreferrer" aria-label="View videos on YouTube" title="View videos on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
       </div>
+      <p class="screen-status" data-screen-status role="status">Loading videos…</p>
+      <div class="screen-shelf" data-screen-results></div>
     </section>
+    <section class="screen-media" id="playlists" aria-labelledby="playlists-title" data-screen-channel="varta" data-screen-field="playlists">
+      <div class="screen-section-heading">
+        <h2 id="playlists-title">Playlists</h2>
+        <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/@watchvarta/playlists" target="_blank" rel="noopener noreferrer" aria-label="View playlists on YouTube" title="View playlists on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
+      </div>
+      <p class="screen-status" data-screen-status role="status">Loading playlists…</p>
+      <div class="screen-shelf" data-screen-results></div>
+    </section>
+    </div>
   </main>
   <footer class="axis-footer screen-footer">
     <div class="axis-shell">
-      <div class="axis-footer-grid">
-        <div>
-          <a class="axis-brand" href="/" aria-label="SQUARGRAPH™ Screen home">
-            <img src="/logo-g-v2.webp" alt="SQUARGRAPH™" width="247" height="28" loading="lazy">
-            <span>Screen</span>
-          </a>
-        </div>
-        <nav class="axis-footer-links" aria-label="Channels">
-          <h2>Channels</h2>
-          <a href="/axis-chronicle/">AxisChronicle</a>
-          <a href="/stargazing-lens/">Stargazing Lens</a>
-          <a href="/verveaevum/">Verveaevum</a>
+      <div class="varta-footer">
+        <a class="varta-brand" href="/" aria-label="VARTA by SQUARGRAPH™ home">
+          <span class="varta-mark" aria-hidden="true"><img src="/assets/logo/varta.jpg" alt="" width="512" height="512"></span>
+          <span class="varta-wordmark">VARTA<small>by SQUARGRAPH™</small></span>
+        </a>
+        <nav class="varta-footer-social" aria-label="VARTA social profiles">
+          <a class="screen-button screen-button--outline screen-mark-button" href="https://www.youtube.com/@watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on YouTube" title="VARTA on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
+          <a class="screen-button screen-button--outline screen-mark-button" href="https://www.instagram.com/watchvarta/" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Instagram" title="VARTA on Instagram"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#instagram"></use></svg></a>
         </nav>
-        <nav class="axis-footer-links" aria-label="Policies">
-          <h2>Policies</h2>
-          <a href="/privacy/">Screen Privacy</a>
-          <a href="https://squargraph.com/privacy-policy">Privacy Policy</a>
-          <a href="https://squargraph.com/terms-of-use">Terms of Use</a>
-          <a href="https://squargraph.com/refund-policy">Refund &amp; Cancellation Policy</a>
+        <nav class="varta-footer-links" aria-label="Legal and support">
+          <a href="/privacy/">Privacy</a>
+          <a href="https://squargraph.com/terms-of-use">Terms</a>
+          <a href="https://squargraph.com/refund-policy">Refunds</a>
           <a href="https://squargraph.com/ai-disclosure">AI Disclosure</a>
-          <a class="screen-parent-brand" href="https://squargraph.com/" aria-label="SQUARGRAPH™ main website" title="SQUARGRAPH™ main website"><img src="/logo-g-v2.webp" alt="" width="247" height="28" loading="lazy"></a>
+          <a href="mailto:squargraph@gmail.com">Contact</a>
         </nav>
       </div>
-      <div class="axis-footer-legal">
-        <p>© 2026 SQUARGRAPH™. All rights reserved.</p>
-        <a href="mailto:squargraph@gmail.com">squargraph@gmail.com</a>
-      </div>
+      <div class="axis-footer-legal"><p>© 2026 <a href="https://squargraph.com/">SQUARGRAPH™</a></p></div>
     </div>
   </footer>
   <dialog class="screen-search-dialog" data-search-dialog aria-labelledby="screen-search-title">
     <div class="screen-dialog-heading">
-      <h2 id="screen-search-title">Search Screen</h2>
+      <h2 id="screen-search-title">Search VARTA</h2>
       <form method="dialog"><button class="screen-icon-button screen-dialog-close" type="submit" aria-label="Close search">×</button></form>
     </div>
     <div class="screen-search-body">
-      <label class="screen-visually-hidden" for="screen-search-input">Search videos, playlists or channels</label>
-      <input id="screen-search-input" type="search" placeholder="Search videos, playlists or channels" data-search-input autocomplete="off" autofocus>
+      <label class="screen-visually-hidden" for="screen-search-input">Search videos and playlists</label>
+      <input id="screen-search-input" type="search" placeholder="Search videos and playlists" data-search-input autocomplete="off" autofocus>
       <p class="screen-status" data-search-status role="status" hidden></p>
       <ul class="screen-search-results" data-search-results></ul>
     </div>
@@ -270,17 +145,17 @@
         <div class="screen-library-account-actions">
           <a class="screen-button screen-button--primary" data-youtube-connect href="/api/youtube/connect" hidden>Connect YouTube with Google</a>
           <button class="screen-button screen-button--outline" data-youtube-disconnect type="button" hidden>Disconnect YouTube</button>
-          <a class="screen-source" href="/privacy/">Screen privacy</a>
+          <a class="screen-source" href="/privacy/">Privacy</a>
         </div>
       </section>
       <section class="screen-library-group" aria-labelledby="screen-resume-title">
         <h3 id="screen-resume-title">Continue watching</h3>
-        <p class="screen-status" data-history-empty>Videos you start will appear here on this device.</p>
+        <p class="screen-status" data-history-empty>No videos in progress.</p>
         <ul class="screen-library-items" data-library-history></ul>
       </section>
       <section class="screen-library-group" aria-labelledby="screen-list-title">
         <h3 id="screen-list-title">My List</h3>
-        <p class="screen-status" data-saved-empty>Save titles to watch later on this device.</p>
+        <p class="screen-status" data-saved-empty>No saved titles.</p>
         <ul class="screen-library-items" data-library-saved></ul>
       </section>
     </div>

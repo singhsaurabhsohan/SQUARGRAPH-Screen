@@ -182,12 +182,12 @@ async function apiData(channel, key) {
   const uploads = source?.contentDetails?.relatedPlaylists?.uploads;
   if (id !== channel.id || !playlistIdPattern.test(uploads ?? '')) throw new Error('YouTube did not identify the channel');
   const [videoResult, playlistResult, aboutResult] = await Promise.allSettled([
-    query('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: String(maxItems) }).then(async results => {
+    query('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: '50' }).then(async results => {
       const ids = (results.items ?? []).map(item => item.contentDetails?.videoId).filter(id => videoIdPattern.test(id ?? ''));
       if (!ids.length) return [];
       const info = await query('videos', { part: 'snippet,statistics,status', id: ids.join(',') });
       return (info.items ?? []).filter(item => item.status?.privacyStatus === 'public').map(item => ({
-        id: item.id, title: item.snippet.title, description: item.snippet.description, published: item.snippet.publishedAt,
+        id: item.id, title: item.snippet.title, description: item.snippet.description, published: item.snippet.publishedAt, thumbnail: imageUrl(item.snippet.thumbnails),
         views: item.statistics?.viewCount === undefined ? null : Number(item.statistics.viewCount),
         embeddable: item.status.embeddable,
       }));
