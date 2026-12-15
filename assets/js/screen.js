@@ -274,6 +274,46 @@ function todayIst() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
+function applySiteSettings() {
+  const config = heroConfig ?? {};
+  const today = todayIst();
+  const note = config.announcement ?? {};
+  const bar = document.querySelector('[data-announce]');
+  const live = note.enabled === true && typeof note.text === 'string' && note.text.trim()
+    && !(note.from && today < note.from) && !(note.to && today > note.to);
+  if (bar) {
+    bar.hidden = !live;
+    if (live) {
+      const anchor = bar.querySelector('[data-announce-text]');
+      anchor.textContent = note.text.trim();
+      const url = safeHttps(note.link);
+      if (url) { anchor.href = url; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; } else anchor.removeAttribute('href');
+    }
+  }
+  for (const link of document.querySelectorAll('[data-social]')) {
+    const custom = config.social?.[link.dataset.social];
+    if (typeof custom === 'string' && custom) {
+      const url = safeHttps(custom);
+      if (url) link.href = url;
+    }
+  }
+  for (const key of ['latest', 'popular', 'playlists']) {
+    const setting = config.sections?.[key];
+    const section = document.getElementById(key);
+    if (!section) continue;
+    const off = setting?.show === false;
+    section.toggleAttribute('data-admin-off', off);
+    document.querySelectorAll(`[data-nav-section="${key}"]`).forEach(link => link.toggleAttribute('data-admin-off', off));
+    const title = typeof setting?.title === 'string' ? setting.title.trim() : '';
+    const heading = document.getElementById(`${key}-title`);
+    if (heading && title && heading.textContent !== title) heading.textContent = title;
+  }
+  const shade = Number(config.shade);
+  showcase?.style.setProperty('--hero-shade', String(Number.isFinite(shade) && shade >= 50 && shade <= 100 ? shade / 100 : 1));
+}
+
+const focusPositions = { top: 'center 12%', bottom: 'center 85%' };
+
 function heroSlides(videos) {
   const config = heroConfig ?? {};
   const today = todayIst();
@@ -286,14 +326,14 @@ function heroSlides(videos) {
       const link = typeof slide.link === 'string' ? slide.link.trim() : '';
       const id = youtubeIdFrom(link) || `slide-${index + 1}`;
       return { id, title: slide.title.trim(), label: typeof slide.label === 'string' ? slide.label.trim() : '',
-        cover: localCover(slide.cover), link, button: buttonText(slide.button), channel: 'VARTA' };
+        cover: localCover(slide.cover), link, button: buttonText(slide.button), focus: slide.focus, channel: 'VARTA' };
     });
   }
   const overrides = config.overrides && typeof config.overrides === 'object' ? config.overrides : {};
   return videos.filter(item => !overrides[item.id]?.hidden).slice(0, slideCount).map((item, index) => {
     const own = overrides[item.id] ?? {};
     return { ...item, label: index === 0 ? 'Latest release' : 'Recent release', cover: localCover(own.cover),
-      link: typeof own.link === 'string' ? own.link.trim() : '', button: buttonText(own.button) };
+      link: typeof own.link === 'string' ? own.link.trim() : '', button: buttonText(own.button), focus: own.focus };
   });
 }
 
@@ -329,7 +369,7 @@ function renderShowcase(channel) {
     return;
   }
   const latest = features[0];
-  const signature = JSON.stringify(features.map(item => [item.id, item.title, item.thumbnail, item.cover, item.link, item.label, item.button, heroConfig?.interval, heroConfig?.autoplay]));
+  const signature = JSON.stringify(features.map(item => [item.id, item.title, item.thumbnail, item.cover, item.link, item.label, item.button, item.focus, heroConfig?.interval, heroConfig?.autoplay]));
   if (controls.dataset.signature === signature) return;
   if (latestVideoId !== latest.id || !features.some(item => item.id === featuredVideoId)) featuredVideoId = latest.id;
   latestVideoId = latest.id;
@@ -341,6 +381,7 @@ function renderShowcase(channel) {
   const slides = features.map(item => {
     const slide = element('img', 'screen-slide');
     slide.alt = '';
+    if (focusPositions[item.focus]) slide.style.objectPosition = focusPositions[item.focus];
     slide.decoding = 'async';
     slide.width = 1280;
     slide.height = 720;
@@ -647,6 +688,11 @@ function render(section, source) {
   const items = (source?.[field] ?? []).filter(item => idPattern.test(item.id) && typeof item.title === 'string')
     .map(item => ({ ...item, channel: 'VARTA' }));
   if (field === 'videos') items.sort(latestFirst);
+  const pinned = Array.isArray(heroConfig?.pinnedVideos) ? heroConfig.pinnedVideos : [];
+  if (field === 'videos' && screenOrder !== 'popular' && pinned.length) {
+    const rank = item => (pinned.includes(item.id) ? pinned.indexOf(item.id) : pinned.length);
+    items.sort((a, b) => rank(a) - rank(b));
+  }
   const status = section.querySelector('[data-screen-status]');
   const results = section.querySelector('[data-screen-results]');
   const unavailable = !source || source[field] === null || source[`${field}Delayed`];
@@ -680,8 +726,11 @@ async function refresh() {
     const response = await fetch('/api/uploads', { signal: AbortSignal.timeout(18000) });
     if (!response.ok) throw new Error('Feed unavailable');
     const { channels } = await response.json();
-    const source = channels.find(channel => channel.id === vartaId);
+    let source = channels.find(channel => channel.id === vartaId);
     if (!source) throw new Error('VARTA feed unavailable');
+    applySiteSettings();
+    const hidden = new Set(Array.isArray(heroConfig?.hiddenVideos) ? heroConfig.hiddenVideos : []);
+    if (hidden.size && Array.isArray(source.videos)) source = { ...source, videos: source.videos.filter(item => !hidden.has(item.id)) };
     catalogue = [source];
     renderShowcase(source);
     updateSearch(catalogue);

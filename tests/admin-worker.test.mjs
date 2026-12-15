@@ -73,3 +73,20 @@ test('normaliseConfig defaults', () => {
   const c = normaliseConfig({});
   assert.deepEqual([c.mode, c.autoplay, c.interval, c.slides.length], ['auto', true, 6.5, 0]);
 });
+
+test('site settings are validated and normalised', () => {
+  const c = normaliseConfig({
+    shade: 10, announcement: { enabled: true, text: 'Hello', link: 'https://example.com', from: '2026-12-20' },
+    social: { instagram: 'https://instagram.com/x' }, sections: { popular: { show: false, title: 'Top' } },
+    hiddenVideos: ['abcdefghijk', 'abcdefghijk', 'bad'], pinnedVideos: ['abcdefghijl'],
+    overrides: { abcdefghijk: { focus: 'top' } }
+  });
+  assert.equal(c.shade, 50);
+  assert.equal(c.announcement.enabled, true);
+  assert.equal(c.sections.popular.show, false);
+  assert.equal(c.sections.latest.show, true);
+  assert.deepEqual(c.hiddenVideos, ['abcdefghijk']);
+  assert.equal(c.overrides.abcdefghijk.focus, 'top');
+  assert.throws(() => normaliseConfig({ social: { facebook: 'javascript:alert(1)' } }));
+  assert.throws(() => normaliseConfig({ announcement: { link: 'http://insecure.example' } }));
+});

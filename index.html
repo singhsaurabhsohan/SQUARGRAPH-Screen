@@ -22,19 +22,20 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=16">
-  <script type="module" src="/assets/js/screen.js?v=13"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=17">
+  <script type="module" src="/assets/js/screen.js?v=14"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  <div class="screen-announce" data-announce hidden><a data-announce-text></a></div>
   <header class="axis-header screen-header">
     <div class="axis-shell screen-header-inner">
       <a class="varta-brand" href="/" aria-label="VARTA by SQUARGRAPH™ home">
           <span class="varta-wordmark"><img class="varta-wordmark-img" src="/assets/logo/varta-wordmark-480.webp" srcset="/assets/logo/varta-wordmark-480.webp 480w, /assets/logo/varta-wordmark-960.webp 960w" sizes="(max-width: 480px) 120px, 148px" alt="VARTA" width="480" height="98"><small>by <img class="varta-squargraph-logo" src="/logo-g-v2.webp" alt="" width="502" height="57"></small></span>
         </a>
       <nav class="screen-nav" aria-label="Primary">
-        <a class="screen-nav-link" href="#latest">Videos</a>
-        <a class="screen-nav-link" href="#popular" data-popular-nav hidden>Popular</a>
+        <a class="screen-nav-link" data-nav-section="latest" href="#latest">Videos</a>
+        <a class="screen-nav-link" href="#popular" data-popular-nav data-nav-section="popular" hidden>Popular</a>
       </nav>
       <div class="screen-header-actions">
         <button class="screen-icon-button screen-library-toggle" type="button" data-screen-library aria-haspopup="dialog" hidden>My Screen</button>
@@ -71,8 +72,8 @@
         <span class="varta-channel-handle">@watchvarta</span>
         <div class="screen-profile-actions">
           <span data-subscribe-channel><a class="screen-button screen-button--outline screen-mark-button" href="https://www.youtube.com/@watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on YouTube" title="VARTA on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a></span>
-          <a class="screen-button screen-button--outline screen-mark-button" href="https://www.instagram.com/watchvarta/" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Instagram" title="VARTA on Instagram"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#instagram"></use></svg></a>
-          <a class="screen-button screen-button--outline screen-mark-button" href="https://www.facebook.com/watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Facebook" title="VARTA on Facebook"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#facebook"></use></svg></a>
+          <a class="screen-button screen-button--outline screen-mark-button" data-social="instagram" href="https://www.instagram.com/watchvarta/" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Instagram" title="VARTA on Instagram"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#instagram"></use></svg></a>
+          <a class="screen-button screen-button--outline screen-mark-button" data-social="facebook" href="https://www.facebook.com/watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Facebook" title="VARTA on Facebook"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#facebook"></use></svg></a>
         </div>
       </div>
       <section class="screen-continue" data-continue-shelf aria-labelledby="screen-continue-title" hidden>
@@ -113,8 +114,8 @@
         </a>
         <nav class="varta-footer-social" aria-label="VARTA social profiles">
           <a class="screen-button screen-button--outline screen-mark-button" href="https://www.youtube.com/@watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on YouTube" title="VARTA on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
-          <a class="screen-button screen-button--outline screen-mark-button" href="https://www.instagram.com/watchvarta/" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Instagram" title="VARTA on Instagram"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#instagram"></use></svg></a>
-          <a class="screen-button screen-button--outline screen-mark-button" href="https://www.facebook.com/watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Facebook" title="VARTA on Facebook"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#facebook"></use></svg></a>
+          <a class="screen-button screen-button--outline screen-mark-button" data-social="instagram" href="https://www.instagram.com/watchvarta/" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Instagram" title="VARTA on Instagram"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#instagram"></use></svg></a>
+          <a class="screen-button screen-button--outline screen-mark-button" data-social="facebook" href="https://www.facebook.com/watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Facebook" title="VARTA on Facebook"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#facebook"></use></svg></a>
         </nav>
         <nav class="varta-footer-links" aria-label="Legal and support">
           <a href="/privacy/">Privacy</a>

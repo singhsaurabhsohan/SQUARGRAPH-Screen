@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=3">
-  <script type="module" src="/admin/admin.js?v=2"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=4">
+  <script type="module" src="/admin/admin.js?v=3"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -35,12 +35,70 @@
 
     <section id="app" hidden>
       <nav class="ad-tabs" role="tablist" aria-label="Admin sections">
-        <button role="tab" data-tab="slides" aria-selected="true">Hero slides</button>
+        <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+        <button role="tab" data-tab="slides" aria-selected="false">Hero slides</button>
+        <button role="tab" data-tab="videos" aria-selected="false">Videos</button>
+        <button role="tab" data-tab="site" aria-selected="false">Site</button>
         <button role="tab" data-tab="media" aria-selected="false">Media library</button>
         <button role="tab" data-tab="history" aria-selected="false">History</button>
       </nav>
 
-      <div id="tab-slides">
+      <div id="tab-overview">
+        <div class="ad-panel">
+          <h1>Overview</h1>
+          <div id="stats" class="ad-stats"></div>
+        </div>
+        <div class="ad-panel">
+          <h2>Top videos by views</h2>
+          <div id="topVideos" class="ad-list"></div>
+        </div>
+        <div class="ad-panel">
+          <h2>Quick links</h2>
+          <div class="ad-actions">
+            <a class="ad-btn ad-ghost ad-small" href="/" target="_blank" rel="noopener">Live site</a>
+            <a class="ad-btn ad-ghost ad-small" href="https://studio.youtube.com" target="_blank" rel="noopener">YouTube Studio</a>
+            <a class="ad-btn ad-ghost ad-small" href="https://github.com/singhsaurabhsohan/SQUARGRAPH-Screen" target="_blank" rel="noopener">GitHub repo</a>
+            <a class="ad-btn ad-ghost ad-small" href="https://dash.cloudflare.com" target="_blank" rel="noopener">Cloudflare</a>
+            <a class="ad-btn ad-ghost ad-small" href="https://vercel.com/dashboard" target="_blank" rel="noopener">Vercel</a>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-videos" hidden>
+        <div class="ad-panel">
+          <h1>Videos</h1>
+          <p>Control what shows on the site. <b>Hide</b> removes a video from the hero, Latest, Most watched and search. <b>Pin</b> moves it to the start of the Latest row (up to 6). Saving applies after the next site rebuild.</p>
+        </div>
+        <div id="videoRows" class="ad-rows"></div>
+      </div>
+
+      <div id="tab-site" hidden>
+        <div class="ad-panel">
+          <h1>Announcement bar</h1>
+          <p>A thin bar at the very top of the site.</p>
+          <label class="ad-check"><input id="annOn" type="checkbox"> Show the bar</label>
+          <label>Message<input id="annText" type="text" maxlength="160" placeholder="e.g. New episode every Friday"></label>
+          <label>Link (optional)<input id="annLink" type="url" placeholder="https://…"></label>
+          <div class="ad-pair"><label>Show from<input id="annFrom" type="date"></label><label>Show until<input id="annTo" type="date"></label></div>
+        </div>
+        <div class="ad-panel">
+          <h1>Social links</h1>
+          <p>Leave a box empty to keep the current link.</p>
+          <label>Instagram<input id="socIg" type="url" placeholder="https://www.instagram.com/watchvarta/"></label>
+          <label>Facebook<input id="socFb" type="url" placeholder="https://www.facebook.com/watchvarta"></label>
+        </div>
+        <div class="ad-panel">
+          <h1>Sections</h1>
+          <p>Turn a section off, or rename its heading. Leave the name empty to keep the default.</p>
+          <div class="ad-sections">
+            <div><label class="ad-check"><input id="secLatestShow" type="checkbox"> Latest</label><input id="secLatestTitle" type="text" maxlength="40" placeholder="Latest"></div>
+            <div><label class="ad-check"><input id="secPopularShow" type="checkbox"> Most watched</label><input id="secPopularTitle" type="text" maxlength="40" placeholder="Most watched"></div>
+            <div><label class="ad-check"><input id="secPlaylistsShow" type="checkbox"> Playlists</label><input id="secPlaylistsTitle" type="text" maxlength="40" placeholder="Playlists"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-slides" hidden>
         <div class="ad-panel">
           <h1>Hero slides</h1>
           <div class="ad-modes" role="radiogroup" aria-label="Slide source">
@@ -50,6 +108,7 @@
           <div class="ad-settings">
             <label class="ad-check"><input id="autoplay" type="checkbox"> Slides change automatically</label>
             <label>Seconds per slide<input id="interval" type="number" min="3" max="30" step="0.5"></label>
+            <label>Text shade (%)<input id="shade" type="number" min="50" max="100" step="5"></label>
           </div>
         </div>
         <div id="rows" class="ad-rows"></div>
