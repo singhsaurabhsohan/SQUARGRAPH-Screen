@@ -51,3 +51,8 @@ Navigation and footer markup match `components/navigation.html.reference` and `c
 ## Publishing new AxisChronicle work
 
 See `CONTENT_UPDATE_GUIDE.md` for the retained production archive. Public YouTube uploads are discovered automatically from the configured channel.
+
+
+## Hero covers
+
+The hero slideshow shows the 5 latest releases automatically. Manual cover overrides live in `assets/covers/` and are mapped in `assets/data/covers.json`; see `assets/covers/README.md`.
