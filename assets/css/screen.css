@@ -183,3 +183,9 @@
 .screen-privacy h2 { margin-top: 22px; font-size: 18px; }
 .screen-privacy p { max-width: 70ch; }
 .screen-privacy code { overflow-wrap: anywhere; }
+
+[data-admin-off] { display: none !important; }
+.screen-hero::after { opacity: var(--hero-shade, 1); }
+.screen-announce { position: relative; z-index: 5; padding: 9px 16px; background: var(--accent, #ff7043); color: #1a0d08; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.screen-announce a { color: inherit; text-decoration: none; }
+.screen-announce a[href]:hover { text-decoration: underline; }

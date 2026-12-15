@@ -9,6 +9,7 @@ let overrides = {};
 let autoRows = [];
 let manualRows = [];
 let pickTarget = null;
+let site = { announcement: {}, social: {}, sections: {}, hidden: new Set(), pinned: [], shade: 100 };
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -109,6 +110,11 @@ function bound(row, key, props) {
   input.addEventListener('input', () => { row[key] = input.value; if (key === 'button' || key === 'label') updateBadges(); });
   return input;
 }
+function focusField(row) {
+  const select = el('select', {}, ...[['center', 'Centre'], ['top', 'Top'], ['bottom', 'Bottom']].map(([value, name]) => el('option', { value, selected: (row.focus || 'center') === value }, name)));
+  select.addEventListener('change', () => { row.focus = select.value; });
+  return field('Cover focus', select, 'Which part of the cover stays visible when the screen crops it.');
+}
 function updateBadges() { render(false); }
 function toggle(row, key, labelText, invert = false) {
   const input = el('input', { type: 'checkbox', checked: invert ? !row[key] : row[key] !== false });
@@ -137,7 +143,8 @@ function render(keepFocus = true) {
         el('div', {}, el('b', {}, `${index + 1}. ${row.title}`)),
         toggle(row, 'hidden', 'Show in hero', true),
         field('Watch button link', tag(bound(row, 'link', { type: 'url', placeholder: 'YouTube link or any https link' }), 'l'), 'Empty = plays this video on the site. A YouTube link plays in the site player; other links open in a new tab.'),
-        field('Button text', tag(bound(row, 'button', { type: 'text', maxLength: 20, placeholder: 'Watch' }), 'b')));
+        field('Button text', tag(bound(row, 'button', { type: 'text', maxLength: 20, placeholder: 'Watch' }), 'b')),
+        focusField(row));
     } else {
       fields.append(
         toggle(row, 'enabled', 'Slide is on'),
@@ -145,6 +152,7 @@ function render(keepFocus = true) {
         field('Small label', tag(bound(row, 'label', { type: 'text', maxLength: 40, placeholder: 'e.g. New release (optional)' }), 'a')),
         field('Watch button link', tag(bound(row, 'link', { type: 'url', placeholder: 'YouTube link or any https link' }), 'l'), 'A YouTube link plays in the site player; other links open in a new tab.'),
         field('Button text', tag(bound(row, 'button', { type: 'text', maxLength: 20, placeholder: 'Watch' }), 'b')),
+        focusField(row),
         el('div', { class: 'ad-pair' }, field('Show from', tag(bound(row, 'from', { type: 'date' }), 'f')), field('Show until', tag(bound(row, 'to', { type: 'date' }), 'u'))),
         el('div', { class: 'ad-order' },
           el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', disabled: index === 0, onclick: () => { [manualRows[index - 1], manualRows[index]] = [manualRows[index], manualRows[index - 1]]; render(); } }, 'Move up'),
@@ -217,7 +225,7 @@ async function refreshAuto() {
   autoRows = feed.slice(0, 8).map(v => {
     const own = overrides[v.id] || {};
     return { kind: 'auto', id: v.id, title: v.title, thumb: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
-      cover: own.cover || '', link: own.link || '', button: own.button || '', hidden: own.hidden === true };
+      cover: own.cover || '', link: own.link || '', button: own.button || '', hidden: own.hidden === true, focus: own.focus || 'center' };
   });
   render();
 }
@@ -226,11 +234,23 @@ function applyConfig(config) {
   settings = { autoplay: config.autoplay !== false, interval: config.interval || 6.5 };
   overrides = config.overrides || {};
   manualRows = (config.slides || []).map(s => ({ kind: 'manual', title: s.title || '', label: s.label || '', link: s.link || '', button: s.button || '',
-    cover: s.cover || '', enabled: s.enabled !== false, from: s.from || '', to: s.to || '',
+    cover: s.cover || '', focus: s.focus || 'center', enabled: s.enabled !== false, from: s.from || '', to: s.to || '',
     thumb: youtubeId(s.link) ? `https://i.ytimg.com/vi/${youtubeId(s.link)}/hqdefault.jpg` : '' }));
   document.querySelector(`input[name=mode][value=${mode}]`).checked = true;
   $('autoplay').checked = settings.autoplay;
   $('interval').value = settings.interval;
+  $('shade').value = config.shade || 100;
+  const note = config.announcement || {};
+  $('annOn').checked = note.enabled === true; $('annText').value = note.text || ''; $('annLink').value = note.link || '';
+  $('annFrom').value = note.from || ''; $('annTo').value = note.to || '';
+  $('socIg').value = config.social?.instagram || ''; $('socFb').value = config.social?.facebook || '';
+  for (const key of ['Latest', 'Popular', 'Playlists']) {
+    const section = config.sections?.[key.toLowerCase()] || {};
+    $(`sec${key}Show`).checked = section.show !== false;
+    $(`sec${key}Title`).value = section.title || '';
+  }
+  site.hidden = new Set(config.hiddenVideos || []);
+  site.pinned = [...(config.pinnedVideos || [])];
 }
 
 async function save() {
@@ -241,16 +261,22 @@ async function save() {
   if (manualRows.some(row => !row.title.trim())) return say($('status'), 'Every manual slide needs a title.', 'error');
   if (mode === 'manual' && !manualRows.some(row => row.enabled !== false)) return say($('status'), 'Turn on at least one slide, or switch to Automatic.', 'error');
   const next = { ...overrides };
-  for (const row of autoRows) next[row.id] = { cover: row.cover, link: row.link.trim(), button: row.button.trim(), hidden: row.hidden };
+  for (const row of autoRows) next[row.id] = { cover: row.cover, link: row.link.trim(), button: row.button.trim(), hidden: row.hidden, focus: row.focus };
   $('save').disabled = true;
   say($('status'), 'Saving…');
   try {
     const { config } = await api('config', { method: 'PUT', body: {
-      mode, autoplay: $('autoplay').checked, interval: Number($('interval').value) || 6.5, overrides: next,
-      slides: manualRows.map(({ title, label, cover, link, button, enabled, from, to }) => ({ title, label, cover, link, button, enabled, from, to }))
+      mode, autoplay: $('autoplay').checked, interval: Number($('interval').value) || 6.5, shade: Number($('shade').value) || 100, overrides: next,
+      slides: manualRows.map(({ title, label, cover, link, button, focus, enabled, from, to }) => ({ title, label, cover, link, button, focus, enabled, from, to })),
+      announcement: { enabled: $('annOn').checked, text: $('annText').value, link: $('annLink').value, from: $('annFrom').value, to: $('annTo').value },
+      social: { instagram: $('socIg').value, facebook: $('socFb').value },
+      sections: Object.fromEntries(['Latest', 'Popular', 'Playlists'].map(key => [key.toLowerCase(), { show: $(`sec${key}Show`).checked, title: $(`sec${key}Title`).value }])),
+      hiddenVideos: [...site.hidden], pinnedVideos: site.pinned
     } });
     applyConfig(config);
     await refreshAuto();
+    renderVideos();
+    renderOverview();
     say($('status'), 'Saved. The site rebuilds in about 1 to 2 minutes, then the hero updates.', 'ok');
   } catch (error) {
     say($('status'), error.message, 'error');
@@ -260,15 +286,57 @@ async function save() {
 }
 
 // ---- views ----
+const tabs = ['overview', 'slides', 'videos', 'site', 'media', 'history'];
 function switchTab(name) {
   for (const tab of document.querySelectorAll('[data-tab]')) tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
-  for (const id of ['slides', 'media', 'history']) $(`tab-${id}`).hidden = id !== name;
-  $('bar').hidden = name === 'history';
-  $('save').hidden = name !== 'slides';
+  for (const id of tabs) $(`tab-${id}`).hidden = id !== name;
+  const editable = ['slides', 'videos', 'site'].includes(name);
+  $('bar').hidden = !editable;
   $('add').hidden = name !== 'slides' || mode !== 'manual';
+  if (name === 'overview') renderOverview();
+  if (name === 'videos') renderVideos();
   if (name === 'media') loadLibrary($('library'));
   if (name === 'history') loadHistory();
 }
+
+const numberFormat = new Intl.NumberFormat('en-IN');
+function renderOverview() {
+  const withViews = feed.filter(v => Number.isFinite(v.views));
+  const total = withViews.reduce((sum, v) => sum + v.views, 0);
+  const latest = feed[0];
+  const stat = (value, name) => el('div', { class: 'ad-stat' }, el('b', {}, value), el('span', {}, name));
+  $('stats').replaceChildren(
+    stat(String(feed.length), 'Videos in the feed'),
+    stat(withViews.length ? numberFormat.format(total) : '—', 'Total views (feed)'),
+    stat(latest?.published ? new Date(latest.published).toLocaleDateString() : '—', 'Latest upload'),
+    stat(mode === 'auto' ? 'Automatic' : 'Manual', 'Hero mode'),
+    stat(String(site.hidden.size), 'Hidden videos'),
+    stat(String(site.pinned.length), 'Pinned videos'),
+    stat($('annOn').checked ? 'On' : 'Off', 'Announcement bar'));
+  const top = [...withViews].sort((a, b) => b.views - a.views).slice(0, 5);
+  $('topVideos').replaceChildren(...(top.length ? top.map(v => el('div', {}, el('b', {}, v.title), el('span', {}, `${numberFormat.format(v.views)} views`)))
+    : [el('p', { class: 'ad-msg' }, feed.length ? 'View counts are not available in the feed.' : 'The video feed is not available right now.')]));
+}
+
+function renderVideos() {
+  const box = $('videoRows');
+  if (!feed.length) return box.replaceChildren(el('p', { class: 'ad-panel' }, 'The video feed is not available right now.'));
+  box.replaceChildren(...feed.map(v => {
+    const hide = el('input', { type: 'checkbox', checked: site.hidden.has(v.id) });
+    hide.addEventListener('change', () => { if (hide.checked) { site.hidden.add(v.id); site.pinned = site.pinned.filter(id => id !== v.id); } else site.hidden.delete(v.id); renderVideos(); });
+    const pin = el('input', { type: 'checkbox', checked: site.pinned.includes(v.id), disabled: site.hidden.has(v.id) });
+    pin.addEventListener('change', () => {
+      if (pin.checked) { if (site.pinned.length >= 6) { pin.checked = false; return say($('status'), 'You can pin up to 6 videos.', 'error'); } site.pinned.push(v.id); }
+      else site.pinned = site.pinned.filter(id => id !== v.id);
+      renderVideos();
+    });
+    const meta = [v.published ? new Date(v.published).toLocaleDateString() : '', Number.isFinite(v.views) ? `${numberFormat.format(v.views)} views` : ''].filter(Boolean).join(' · ');
+    return el('div', { class: 'ad-vid' }, el('img', { src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: '', loading: 'lazy' }),
+      el('div', {}, el('b', {}, v.title), el('br'), el('small', {}, meta),
+        el('div', { class: 'ad-actions' }, el('label', { class: 'ad-check' }, hide, 'Hide from site'), el('label', { class: 'ad-check' }, pin, site.pinned.includes(v.id) ? `Pinned (#${site.pinned.indexOf(v.id) + 1})` : 'Pin to top'))));
+  }));
+}
+
 function showLogin() {
   $('app').hidden = true;
   $('signOut').hidden = true;
@@ -284,7 +352,7 @@ async function showApp() {
   const { config } = await api('config');
   applyConfig(config);
   await refreshAuto();
-  switchTab('slides');
+  switchTab('overview');
   say($('status'), '');
 }
 

@@ -123,6 +123,14 @@ function link(value) {
   throw new Error(`Invalid link: ${v.slice(0, 60)}`);
 }
 const cover = value => { const v = text(value, 200); if (v && !localCover.test(v)) throw new Error('Invalid cover path'); return v; };
+const httpsUrl = value => {
+  const v = text(value, 300);
+  if (!v) return '';
+  try { const url = new URL(v); if (url.protocol === 'https:' && !url.username && !url.password) return url.href; } catch {}
+  throw new Error(`Invalid link: ${v.slice(0, 60)}`);
+};
+const focus = value => (['top', 'center', 'bottom'].includes(value) ? value : 'center');
+const idList = (value, max) => [...new Set((Array.isArray(value) ? value : []).filter(id => typeof id === 'string' && videoId.test(id)))].slice(0, max);
 const day = value => { const v = text(value, 10); if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Dates must be YYYY-MM-DD'); return v; };
 
 export function normaliseConfig(input) {
@@ -132,17 +140,27 @@ export function normaliseConfig(input) {
   const source = input.overrides && typeof input.overrides === 'object' ? input.overrides : {};
   for (const [id, item] of Object.entries(source).slice(0, 80)) {
     if (!videoId.test(id) || !item || typeof item !== 'object') continue;
-    const entry = { cover: cover(item.cover), link: link(item.link), button: text(item.button, 20), hidden: item.hidden === true };
-    if (entry.cover || entry.link || entry.button || entry.hidden) overrides[id] = entry;
+    const entry = { cover: cover(item.cover), link: link(item.link), button: text(item.button, 20), hidden: item.hidden === true, focus: focus(item.focus) };
+    if (entry.cover || entry.link || entry.button || entry.hidden || entry.focus !== 'center') overrides[id] = entry;
   }
   const slides = (Array.isArray(input.slides) ? input.slides : []).slice(0, 12).map(slide => {
     const title = text(slide?.title, 120);
     if (!title) throw new Error('Every manual slide needs a title');
-    return { title, label: text(slide.label, 40), cover: cover(slide.cover), link: link(slide.link), button: text(slide.button, 20),
+    return { title, label: text(slide.label, 40), cover: cover(slide.cover), link: link(slide.link), button: text(slide.button, 20), focus: focus(slide.focus),
       enabled: slide.enabled !== false, from: day(slide.from), to: day(slide.to) };
   });
+  const note = input.announcement && typeof input.announcement === 'object' ? input.announcement : {};
+  const social = input.social && typeof input.social === 'object' ? input.social : {};
+  const sections = input.sections && typeof input.sections === 'object' ? input.sections : {};
+  const shade = Number(input.shade);
   return {
     version: 2,
+    announcement: { enabled: note.enabled === true, text: text(note.text, 160), link: httpsUrl(note.link), from: day(note.from), to: day(note.to) },
+    social: { instagram: httpsUrl(social.instagram), facebook: httpsUrl(social.facebook) },
+    sections: Object.fromEntries(['latest', 'popular', 'playlists'].map(key => [key, { show: sections[key]?.show !== false, title: text(sections[key]?.title, 40) }])),
+    hiddenVideos: idList(input.hiddenVideos, 200),
+    pinnedVideos: idList(input.pinnedVideos, 6),
+    shade: Number.isFinite(shade) && shade > 0 ? Math.min(100, Math.max(50, Math.round(shade))) : 100,
     mode: input.mode === 'manual' ? 'manual' : 'auto',
     autoplay: input.autoplay !== false,
     interval: Number.isFinite(interval) && interval > 0 ? Math.min(30, Math.max(3, interval)) : 6.5,

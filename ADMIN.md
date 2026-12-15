@@ -19,6 +19,10 @@ Recommended: add a Cloudflare rate-limiting rule for `/api/admin/verify` and `/a
 ## What the admin can do
 - Hero slides: Automatic (latest 5 releases) with per-release cover, Watch link, button text and hide; or Manual slides with title, label, cover, link, button text, on/off and show-from/until dates.
 - Autoplay on/off and seconds per slide.
+- Overview: video count, total views, top videos, current settings, quick links.
+- Videos: hide any video from the whole site, pin up to 6 to the start of Latest.
+- Site: announcement bar (message, link, dates), Instagram and Facebook links, turn sections off or rename their headings.
+- Hero look: per-slide cover focus (top, centre, bottom) and text shade.
 - Media library: upload, browse, delete covers (stored in `assets/covers/`).
 - History: load an earlier version of the settings into the editor.
 
