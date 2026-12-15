@@ -4,9 +4,13 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://squargraph-screen.vercel.app https://axischronicle.vercel.app; frame-src 'self' https://play.gumlet.io https://www.youtube.com https://player.vimeo.com https://www.google.com; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' mailto:
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://api.github.com https://squargraph-screen.vercel.app https://axischronicle.vercel.app; frame-src 'self' https://play.gumlet.io https://www.youtube.com https://player.vimeo.com https://www.google.com; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' mailto:
 /assets/data/*.json
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=300
 /site.webmanifest
   Content-Type: application/manifest+json
+
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

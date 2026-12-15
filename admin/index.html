@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Hero admin | VARTA by SQUARGRAPH™</title>
+  <link rel="icon" href="/assets/logo/varta-favicon-32.png">
+  <link rel="stylesheet" href="/admin/admin.css?v=1">
+  <script type="module" src="/admin/admin.js?v=1"></script>
+</head>
+<body>
+  <header class="ad-top">
+    <img src="/assets/logo/varta-wordmark-480.webp" alt="VARTA" width="480" height="98">
+    <span>Hero admin</span>
+    <button id="signOut" class="ad-btn ad-ghost" type="button" hidden>Sign out</button>
+  </header>
+  <main class="ad-main">
+    <section id="login" class="ad-panel">
+      <h1>Sign in</h1>
+      <p>Changes are saved straight to the site's GitHub repository, so only people with write access can use this page. Paste a GitHub fine-grained token for <code>SQUARGRAPH-Screen</code> with <strong>Contents: Read and write</strong>.</p>
+      <label>GitHub token<input id="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+      <label class="ad-check"><input id="remember" type="checkbox"> Remember on this device</label>
+      <button id="signIn" class="ad-btn" type="button">Continue</button>
+      <p id="loginMsg" class="ad-msg" role="status"></p>
+    </section>
+
+    <section id="app" hidden>
+      <div class="ad-panel">
+        <h1>Hero slides</h1>
+        <div class="ad-modes" role="radiogroup" aria-label="Slide source">
+          <label><input type="radio" name="mode" value="auto"> <b>Automatic</b><span>Latest 5 releases from YouTube. You can swap a cover or the Watch link for any of them.</span></label>
+          <label><input type="radio" name="mode" value="manual"> <b>Manual</b><span>You choose every slide: title, cover and Watch link.</span></label>
+        </div>
+      </div>
+      <div id="rows" class="ad-rows"></div>
+      <div class="ad-bar">
+        <button id="add" class="ad-btn ad-ghost" type="button" hidden>Add slide</button>
+        <span id="status" class="ad-msg" role="status"></span>
+        <button id="save" class="ad-btn" type="button">Save changes</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -229,27 +229,74 @@ function mostWatched(videos) {
 const slideCount = 5;
 const slideDelay = 6500;
 let slideTimer;
-let coverOverrides;
+let heroConfig;
 
 async function loadCovers() {
-  if (coverOverrides) return coverOverrides;
   try {
     const response = await fetch('/assets/data/covers.json', { signal: AbortSignal.timeout(6000) });
     const data = response.ok ? await response.json() : {};
-    coverOverrides = data && typeof data.covers === 'object' && data.covers ? data.covers : {};
+    heroConfig = data && typeof data === 'object' ? data : (heroConfig ?? {});
   } catch {
-    coverOverrides = {};
+    heroConfig = heroConfig ?? {};
   }
-  return coverOverrides;
+  return heroConfig;
+}
+
+function youtubeIdFrom(value) {
+  const text = String(value ?? '').trim();
+  if (videoId.test(text)) return text;
+  try {
+    const url = new URL(text);
+    const host = url.hostname.replace(/^www\.|^m\./, '');
+    const found = host === 'youtu.be' ? url.pathname.slice(1)
+      : host === 'youtube.com' ? (url.searchParams.get('v') || url.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})/)?.[1]) : '';
+    return videoId.test(found || '') ? found : '';
+  } catch {
+    return '';
+  }
+}
+
+function localCover(value) {
+  return typeof value === 'string' && /^\/assets\/covers\/[\w.-]+$/.test(value) ? value : '';
 }
 
 function coverSources(item) {
-  const manual = coverOverrides?.[item.id];
-  const standard = safeHttps(item.thumbnail) || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
   const sources = [];
-  if (typeof manual === 'string' && /^\/assets\/covers\/[\w.-]+$/.test(manual)) sources.push(manual);
-  sources.push(`https://i.ytimg.com/vi/${item.id}/maxresdefault.jpg`, standard);
+  if (item.cover) sources.push(item.cover);
+  if (videoId.test(item.id)) {
+    sources.push(`https://i.ytimg.com/vi/${item.id}/maxresdefault.jpg`);
+    sources.push(safeHttps(item.thumbnail) || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`);
+  }
   return sources;
+}
+
+function heroSlides(videos) {
+  const config = heroConfig ?? {};
+  const manual = config.mode === 'manual' && Array.isArray(config.slides)
+    ? config.slides.filter(slide => slide && typeof slide.title === 'string' && slide.title.trim()).slice(0, 12) : [];
+  if (manual.length) {
+    return manual.map((slide, index) => {
+      const link = typeof slide.link === 'string' ? slide.link.trim() : '';
+      const id = youtubeIdFrom(link) || `slide-${index + 1}`;
+      return { id, title: slide.title.trim(), label: typeof slide.label === 'string' ? slide.label.trim() : '',
+        cover: localCover(slide.cover), link, channel: 'VARTA' };
+    });
+  }
+  return videos.slice(0, slideCount).map((item, index) => ({
+    ...item, label: index === 0 ? 'Latest release' : 'Recent release',
+    cover: localCover(config.covers?.[item.id]), link: typeof config.links?.[item.id] === 'string' ? config.links[item.id].trim() : ''
+  }));
+}
+
+function watchSlide(item, trigger) {
+  const target = youtubeIdFrom(item.link) || (videoId.test(item.id) && !item.link ? item.id : '');
+  if (target) {
+    const video = target === item.id ? item : { id: target, title: item.title, channel: 'VARTA' };
+    showPlayer(video, 'videos', youtubeUrl(video, 'videos'), trigger);
+    return;
+  }
+  const external = safeHttps(item.link);
+  if (external) window.open(external, '_blank', 'noopener,noreferrer');
 }
 
 function renderShowcase(channel) {
@@ -260,7 +307,7 @@ function renderShowcase(channel) {
   const slideLayer = showcase.querySelector('[data-showcase-slides]');
   const videos = (channel?.videos ?? []).filter(item => item.embeddable !== false && videoId.test(item.id) && item.title)
     .map(item => ({ ...item, channel: 'VARTA' })).sort(latestFirst);
-  const features = videos.slice(0, slideCount);
+  const features = heroSlides(videos);
   if (!features.length) {
     intro.hidden = false;
     content.hidden = true;
@@ -273,7 +320,7 @@ function renderShowcase(channel) {
     return;
   }
   const latest = features[0];
-  const signature = JSON.stringify(features.map(item => [item.id, item.title, item.thumbnail]));
+  const signature = JSON.stringify(features.map(item => [item.id, item.title, item.thumbnail, item.cover, item.link, item.label]));
   if (controls.dataset.signature === signature) return;
   if (latestVideoId !== latest.id || !features.some(item => item.id === featuredVideoId)) featuredVideoId = latest.id;
   latestVideoId = latest.id;
@@ -293,14 +340,14 @@ function renderShowcase(channel) {
   const buttons = features.map((item, index) => {
     const button = element('button', 'screen-feature-dot');
     button.type = 'button';
-    const label = (index === 0 ? 'Latest release: ' : `Release ${index + 1}: `) + item.title;
+    const label = `Slide ${index + 1}: ${item.title}`;
     button.setAttribute('aria-label', label);
     button.title = label;
     button.addEventListener('click', () => { select(item); restart(); });
     return button;
   });
   slideLayer.replaceChildren(...slides);
-  loadCovers().then(() => features.forEach((item, index) => {
+  features.forEach((item, index) => {
     const slide = slides[index];
     const queue = coverSources(item);
     const next = () => {
@@ -314,15 +361,16 @@ function renderShowcase(channel) {
     };
     slide.onerror = next;
     next();
-  }));
+  });
 
   function select(item) {
     featuredVideoId = item.id;
     const index = features.indexOf(item);
-    meta.textContent = index === 0 ? 'Latest release' : 'Recent release';
+    meta.textContent = item.label;
+    meta.hidden = !item.label;
     title.textContent = item.title;
     play.setAttribute('aria-label', `Watch ${item.title}`);
-    play.onclick = () => showPlayer(item, 'videos', youtubeUrl(item, 'videos'), play);
+    play.onclick = () => watchSlide(item, play);
     buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
     slides.forEach((slide, i) => slide.classList.toggle('is-active', i === index));
   }
@@ -616,6 +664,7 @@ async function refresh() {
   requestInProgress = true;
   lastRefresh = Date.now();
   try {
+    await loadCovers();
     const response = await fetch('/api/uploads', { signal: AbortSignal.timeout(18000) });
     if (!response.ok) throw new Error('Feed unavailable');
     const { channels } = await response.json();
