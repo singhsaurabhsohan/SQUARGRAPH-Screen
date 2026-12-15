@@ -56,3 +56,7 @@ See `CONTENT_UPDATE_GUIDE.md` for the retained production archive. Public YouTub
 ## Hero covers
 
 The hero slideshow shows the 5 latest releases automatically. Manual cover overrides live in `assets/covers/` and are mapped in `assets/data/covers.json`; see `assets/covers/README.md`.
+
+## Hero admin
+
+`/admin/` (watch.squargraph.com/admin/) lets you change hero slides without editing files: Automatic mode (latest 5 releases, with optional cover and Watch-link overrides) or Manual mode (your own slides). It signs in with a GitHub fine-grained token that has Contents: Read and write on this repository, and saves by committing `assets/data/covers.json` and images in `assets/covers/`. Changes go live after the next deploy (1 to 2 minutes). The page is `noindex` and disallowed in robots.txt.
