@@ -270,22 +270,31 @@ function coverSources(item) {
   return sources;
 }
 
+function todayIst() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+
 function heroSlides(videos) {
   const config = heroConfig ?? {};
+  const today = todayIst();
+  const buttonText = value => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 20) : 'Watch');
   const manual = config.mode === 'manual' && Array.isArray(config.slides)
-    ? config.slides.filter(slide => slide && typeof slide.title === 'string' && slide.title.trim()).slice(0, 12) : [];
+    ? config.slides.filter(slide => slide && typeof slide.title === 'string' && slide.title.trim() && slide.enabled !== false
+      && !(slide.from && today < slide.from) && !(slide.to && today > slide.to)).slice(0, 12) : [];
   if (manual.length) {
     return manual.map((slide, index) => {
       const link = typeof slide.link === 'string' ? slide.link.trim() : '';
       const id = youtubeIdFrom(link) || `slide-${index + 1}`;
       return { id, title: slide.title.trim(), label: typeof slide.label === 'string' ? slide.label.trim() : '',
-        cover: localCover(slide.cover), link, channel: 'VARTA' };
+        cover: localCover(slide.cover), link, button: buttonText(slide.button), channel: 'VARTA' };
     });
   }
-  return videos.slice(0, slideCount).map((item, index) => ({
-    ...item, label: index === 0 ? 'Latest release' : 'Recent release',
-    cover: localCover(config.covers?.[item.id]), link: typeof config.links?.[item.id] === 'string' ? config.links[item.id].trim() : ''
-  }));
+  const overrides = config.overrides && typeof config.overrides === 'object' ? config.overrides : {};
+  return videos.filter(item => !overrides[item.id]?.hidden).slice(0, slideCount).map((item, index) => {
+    const own = overrides[item.id] ?? {};
+    return { ...item, label: index === 0 ? 'Latest release' : 'Recent release', cover: localCover(own.cover),
+      link: typeof own.link === 'string' ? own.link.trim() : '', button: buttonText(own.button) };
+  });
 }
 
 function watchSlide(item, trigger) {
@@ -320,7 +329,7 @@ function renderShowcase(channel) {
     return;
   }
   const latest = features[0];
-  const signature = JSON.stringify(features.map(item => [item.id, item.title, item.thumbnail, item.cover, item.link, item.label]));
+  const signature = JSON.stringify(features.map(item => [item.id, item.title, item.thumbnail, item.cover, item.link, item.label, item.button, heroConfig?.interval, heroConfig?.autoplay]));
   if (controls.dataset.signature === signature) return;
   if (latestVideoId !== latest.id || !features.some(item => item.id === featuredVideoId)) featuredVideoId = latest.id;
   latestVideoId = latest.id;
@@ -369,7 +378,9 @@ function renderShowcase(channel) {
     meta.textContent = item.label;
     meta.hidden = !item.label;
     title.textContent = item.title;
-    play.setAttribute('aria-label', `Watch ${item.title}`);
+    play.setAttribute('aria-label', `${item.button} ${item.title}`);
+    const buttonLabel = play.querySelector('[data-showcase-play-label]');
+    if (buttonLabel) buttonLabel.textContent = item.button;
     play.onclick = () => watchSlide(item, play);
     buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
     slides.forEach((slide, i) => slide.classList.toggle('is-active', i === index));
@@ -380,8 +391,9 @@ function renderShowcase(channel) {
   }
   function restart() {
     clearInterval(slideTimer);
-    if (features.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    slideTimer = setInterval(advance, slideDelay);
+    if (features.length < 2 || heroConfig?.autoplay === false || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const seconds = Number(heroConfig?.interval);
+    slideTimer = setInterval(advance, (Number.isFinite(seconds) && seconds >= 3 && seconds <= 30 ? seconds : slideDelay / 1000) * 1000);
   }
   showcase.onmouseenter = () => clearInterval(slideTimer);
   showcase.onmouseleave = restart;

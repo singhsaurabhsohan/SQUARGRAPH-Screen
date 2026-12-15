@@ -1,6 +1,8 @@
 {
+  "version": 2,
   "mode": "auto",
-  "covers": {},
-  "links": {},
+  "autoplay": true,
+  "interval": 6.5,
+  "overrides": {},
   "slides": []
 }
