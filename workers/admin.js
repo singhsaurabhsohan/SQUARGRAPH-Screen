@@ -1,0 +1,251 @@
+// Admin API for watch.squargraph.com. Sign-in is by a one-time code emailed to the single allowed address.
+// Variable: ADMIN_EMAIL (the only address allowed to sign in). Optional: MAIL_FROM.
+// Secrets (set in Cloudflare, never in the repo): ADMIN_SECRET (32+ chars), GITHUB_TOKEN, RESEND_API_KEY.
+// Optional binding: ADMIN_LIMIT (Workers rate limiting).
+const REPO = 'singhsaurabhsohan/SQUARGRAPH-Screen';
+const BRANCH = 'main';
+const CONFIG_PATH = 'assets/data/covers.json';
+const CODE_TTL = 10 * 60;
+const SESSION_TTL = 12 * 60 * 60;
+const COOKIE = '__Host-varta_admin';
+const MAX_COVER_BYTES = 1_500_000;
+const videoId = /^[\w-]{11}$/;
+const localCover = /^\/assets\/covers\/[\w.-]+\.(?:webp|jpg|png)$/;
+const encoder = new TextEncoder();
+
+const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }
+});
+const fail = (message, status = 400) => json({ error: message }, status);
+
+const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64url = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+async function hmac(secret, message) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(message)));
+}
+function same(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+async function sign(secret, payload) {
+  const body = b64url(encoder.encode(JSON.stringify(payload)));
+  return `${body}.${b64url(await hmac(secret, body))}`;
+}
+async function open(secret, token) {
+  if (typeof token !== 'string') return null;
+  const [body, signature, extra] = token.split('.');
+  if (!body || !signature || extra !== undefined) return null;
+  if (!same(b64url(await hmac(secret, body)), signature)) return null;
+  try {
+    const payload = JSON.parse(new TextDecoder().decode(unb64url(body)));
+    return payload.x > Date.now() / 1000 ? payload : null;
+  } catch { return null; }
+}
+async function codeFor(secret, challenge) {
+  const bytes = await hmac(secret, `code:${challenge}`);
+  const value = ((bytes[0] << 24 | bytes[1] << 16 | bytes[2] << 8 | bytes[3]) >>> 0) % 100_000_000;
+  return String(value).padStart(8, '0');
+}
+function readCookie(request, name) {
+  for (const part of (request.headers.get('Cookie') || '').split(';')) {
+    const [key, ...rest] = part.trim().split('=');
+    if (key === name) return rest.join('=');
+  }
+  return '';
+}
+const adminEmail = env => (typeof env.ADMIN_EMAIL === 'string' ? env.ADMIN_EMAIL.trim().toLowerCase() : '');
+const secretReady = env => typeof env.ADMIN_SECRET === 'string' && env.ADMIN_SECRET.length >= 32 && Boolean(adminEmail(env));
+
+async function session(request, env) {
+  if (!secretReady(env)) return null;
+  const payload = await open(env.ADMIN_SECRET, readCookie(request, COOKIE));
+  return payload?.s === 'admin' && payload.e === adminEmail(env) ? payload : null;
+}
+
+async function limited(request, env, scope) {
+  if (!env.ADMIN_LIMIT) return false;
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const { success } = await env.ADMIN_LIMIT.limit({ key: `${scope}:${ip}` });
+  return !success;
+}
+
+async function sendCode(env, code) {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: env.MAIL_FROM || 'VARTA Admin <onboarding@resend.dev>',
+      to: [adminEmail(env)],
+      subject: `Your VARTA admin code: ${code}`,
+      text: `Your sign-in code is ${code}\n\nIt works for 10 minutes. If you did not ask for it, ignore this email.\n\nVARTA by SQUARGRAPH™`
+    })
+  });
+  return response.ok;
+}
+
+// ---- GitHub ----
+async function gh(env, path, init = {}) {
+  const response = await fetch(`https://api.github.com/repos/${REPO}/${path}`, {
+    ...init,
+    headers: {
+      Accept: 'application/vnd.github+json', Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      'User-Agent': 'varta-admin', 'X-GitHub-Api-Version': '2022-11-28',
+      ...(init.body ? { 'Content-Type': 'application/json' } : {})
+    }
+  });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(detail.message || `GitHub ${response.status}`), { status: response.status });
+  }
+  return response.status === 204 ? null : response.json();
+}
+const fromB64 = value => new TextDecoder().decode(Uint8Array.from(atob(value.replace(/\n/g, '')), c => c.charCodeAt(0)));
+const toB64 = value => { let s = ''; encoder.encode(value).forEach(b => { s += String.fromCharCode(b); }); return btoa(s); };
+async function currentSha(env, path) {
+  try { return (await gh(env, `contents/${path}?ref=${BRANCH}`)).sha; } catch (e) { if (e.status === 404) return undefined; throw e; }
+}
+async function commit(env, path, content, message) {
+  const sha = await currentSha(env, path);
+  return gh(env, `contents/${path}`, { method: 'PUT', body: JSON.stringify({ message, content, branch: BRANCH, ...(sha ? { sha } : {}) }) });
+}
+
+// ---- settings validation ----
+const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+function link(value) {
+  const v = text(value, 500);
+  if (!v) return '';
+  if (videoId.test(v)) return v;
+  try { const url = new URL(v); if (url.protocol === 'https:' && !url.username && !url.password) return url.href; } catch {}
+  throw new Error(`Invalid link: ${v.slice(0, 60)}`);
+}
+const cover = value => { const v = text(value, 200); if (v && !localCover.test(v)) throw new Error('Invalid cover path'); return v; };
+const day = value => { const v = text(value, 10); if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Dates must be YYYY-MM-DD'); return v; };
+
+export function normaliseConfig(input) {
+  if (!input || typeof input !== 'object') throw new Error('Invalid settings');
+  const interval = Number(input.interval);
+  const overrides = {};
+  const source = input.overrides && typeof input.overrides === 'object' ? input.overrides : {};
+  for (const [id, item] of Object.entries(source).slice(0, 80)) {
+    if (!videoId.test(id) || !item || typeof item !== 'object') continue;
+    const entry = { cover: cover(item.cover), link: link(item.link), button: text(item.button, 20), hidden: item.hidden === true };
+    if (entry.cover || entry.link || entry.button || entry.hidden) overrides[id] = entry;
+  }
+  const slides = (Array.isArray(input.slides) ? input.slides : []).slice(0, 12).map(slide => {
+    const title = text(slide?.title, 120);
+    if (!title) throw new Error('Every manual slide needs a title');
+    return { title, label: text(slide.label, 40), cover: cover(slide.cover), link: link(slide.link), button: text(slide.button, 20),
+      enabled: slide.enabled !== false, from: day(slide.from), to: day(slide.to) };
+  });
+  return {
+    version: 2,
+    mode: input.mode === 'manual' ? 'manual' : 'auto',
+    autoplay: input.autoplay !== false,
+    interval: Number.isFinite(interval) && interval > 0 ? Math.min(30, Math.max(3, interval)) : 6.5,
+    overrides, slides
+  };
+}
+
+function isWebp(bytes) {
+  const head = String.fromCharCode(...bytes.slice(0, 12));
+  return head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP';
+}
+
+async function handleApi(request, env, route, url) {
+  if (route === 'session' && request.method === 'GET') {
+    const active = await session(request, env);
+    return json({ signedIn: Boolean(active), ready: secretReady(env) && Boolean(env.GITHUB_TOKEN) && Boolean(env.RESEND_API_KEY) });
+  }
+  if (request.method !== 'GET' && request.headers.get('Origin') !== url.origin) return fail('Blocked', 403);
+
+  if (route === 'request-code' && request.method === 'POST') {
+    if (!secretReady(env) || !env.RESEND_API_KEY) return fail('Admin sign-in is not set up yet', 503);
+    if (await limited(request, env, 'code')) return fail('Too many attempts. Wait a minute.', 429);
+    const body = await request.json().catch(() => ({}));
+    const challenge = await sign(env.ADMIN_SECRET, { e: adminEmail(env), x: Math.floor(Date.now() / 1000) + CODE_TTL, n: b64url(crypto.getRandomValues(new Uint8Array(12))) });
+    if (text(body.email, 200).toLowerCase() === adminEmail(env)) {
+      if (!(await sendCode(env, await codeFor(env.ADMIN_SECRET, challenge)))) return fail('The email could not be sent. Check the mail settings.', 502);
+    }
+    return json({ challenge });
+  }
+  if (route === 'verify' && request.method === 'POST') {
+    if (!secretReady(env)) return fail('Admin sign-in is not set up yet', 503);
+    if (await limited(request, env, 'verify')) return fail('Too many attempts. Wait a minute.', 429);
+    const body = await request.json().catch(() => ({}));
+    const payload = await open(env.ADMIN_SECRET, body.challenge);
+    const entered = text(body.code, 12).replace(/\s/g, '');
+    if (!payload || payload.e !== adminEmail(env) || !same(await codeFor(env.ADMIN_SECRET, body.challenge), entered)) return fail('That code is wrong or has expired.', 401);
+    const token = await sign(env.ADMIN_SECRET, { s: 'admin', e: adminEmail(env), x: Math.floor(Date.now() / 1000) + SESSION_TTL });
+    return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE}=${token}; Max-Age=${SESSION_TTL}; Path=/; HttpOnly; Secure; SameSite=Strict` });
+  }
+  if (route === 'logout' && request.method === 'POST') {
+    return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict` });
+  }
+
+  if (!(await session(request, env))) return fail('Sign in required', 401);
+  if (!env.GITHUB_TOKEN) return fail('GitHub access is not set up yet', 503);
+
+  try {
+    if (route === 'config' && request.method === 'GET') {
+      const ref = url.searchParams.get('ref');
+      if (ref && !/^[0-9a-f]{7,40}$/.test(ref)) return fail('Bad version');
+      let file;
+      try { file = await gh(env, `contents/${CONFIG_PATH}?ref=${ref || BRANCH}`); } catch (e) { if (e.status === 404) return json({ config: normaliseConfig({}) }); throw e; }
+      let stored = {};
+      try { stored = JSON.parse(fromB64(file.content)); } catch {}
+      if (stored.version !== 2) {
+        const ids = Object.keys({ ...stored.covers, ...stored.links });
+        stored = { ...stored, overrides: Object.fromEntries(ids.map(id => [id, { cover: stored.covers?.[id], link: stored.links?.[id] }])) };
+      }
+      return json({ config: normaliseConfig(stored) });
+    }
+    if (route === 'config' && request.method === 'PUT') {
+      let config;
+      try { config = normaliseConfig(await request.json()); } catch (e) { return fail(e.message); }
+      await commit(env, CONFIG_PATH, toB64(JSON.stringify(config, null, 2) + '\n'), 'Admin: update hero and settings');
+      return json({ ok: true, config });
+    }
+    if (route === 'history' && request.method === 'GET') {
+      const list = await gh(env, `commits?path=${CONFIG_PATH}&sha=${BRANCH}&per_page=15`);
+      return json({ commits: list.map(c => ({ sha: c.sha, date: c.commit.committer.date, message: c.commit.message.split('\n')[0], url: c.html_url })) });
+    }
+    if (route === 'covers' && request.method === 'GET') {
+      let list = [];
+      try { list = await gh(env, `contents/assets/covers?ref=${BRANCH}`); } catch (e) { if (e.status !== 404) throw e; }
+      return json({ covers: list.filter(f => f.type === 'file' && localCover.test('/' + f.path)).map(f => ({ path: '/' + f.path, size: f.size })) });
+    }
+    if (route === 'covers' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      let bytes;
+      try { bytes = Uint8Array.from(atob(String(body.data || '')), c => c.charCodeAt(0)); } catch { return fail('Bad image'); }
+      if (!bytes.length || bytes.length > MAX_COVER_BYTES) return fail('Image must be under 1.5 MB');
+      if (!isWebp(bytes)) return fail('Cover must be a WebP image');
+      const slug = text(body.name, 60).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'cover';
+      const path = `assets/covers/${slug}-${Date.now().toString(36)}.webp`;
+      await commit(env, path, String(body.data), `Admin: add cover ${slug}`);
+      return json({ ok: true, path: '/' + path });
+    }
+    if (route === 'covers' && request.method === 'DELETE') {
+      const body = await request.json().catch(() => ({}));
+      if (!localCover.test(String(body.path || ''))) return fail('Bad path');
+      const path = body.path.slice(1);
+      const sha = await currentSha(env, path);
+      if (!sha) return fail('Not found', 404);
+      await gh(env, `contents/${path}`, { method: 'DELETE', body: JSON.stringify({ message: `Admin: remove cover ${path.split('/').pop()}`, sha, branch: BRANCH }) });
+      return json({ ok: true });
+    }
+  } catch (error) {
+    return fail(error.status === 401 || error.status === 403 ? 'GitHub refused access. The token may have expired.' : `Could not complete: ${error.message}`, 502);
+  }
+  return fail('Not found', 404);
+}
+
+export async function handleAdmin(request, env) {
+  const url = new URL(request.url);
+  const route = url.pathname.replace(/^\/api\/admin\/?/, '').replace(/\/$/, '');
+  return handleApi(request, env, route, url);
+}
