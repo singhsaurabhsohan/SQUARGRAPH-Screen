@@ -22,16 +22,15 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=13">
-  <script type="module" src="/assets/js/screen.js?v=10"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=15">
+  <script type="module" src="/assets/js/screen.js?v=11"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="axis-header screen-header">
     <div class="axis-shell screen-header-inner">
       <a class="varta-brand" href="/" aria-label="VARTA by SQUARGRAPH™ home">
-          <img class="varta-mark" src="/assets/logo/varta-web.svg" alt="" width="1000" height="1000">
-          <span class="varta-wordmark">VARTA<small>by <img class="varta-squargraph-logo" src="/logo-g-v2.webp" alt="" width="502" height="57"></small></span>
+          <span class="varta-wordmark"><img class="varta-wordmark-img" src="/assets/logo/varta-wordmark-480.webp" srcset="/assets/logo/varta-wordmark-480.webp 480w, /assets/logo/varta-wordmark-960.webp 960w" sizes="(max-width: 480px) 120px, 148px" alt="VARTA" width="480" height="98"><small>by <img class="varta-squargraph-logo" src="/logo-g-v2.webp" alt="" width="502" height="57"></small></span>
         </a>
       <nav class="screen-nav" aria-label="Primary">
         <a class="screen-nav-link" href="#latest">Videos</a>
@@ -48,7 +47,7 @@
     <section id="film" class="screen-hero" aria-label="Featured videos" data-screen-showcase>
       <figure class="screen-hero-visual" aria-hidden="true">
         <img src="/assets/images/screen-hero.webp" alt="" width="1440" height="960" fetchpriority="high" decoding="async">
-        <img class="screen-showcase-poster" data-showcase-poster alt="" width="1280" height="720" decoding="async" hidden>
+        <div class="screen-slides" data-showcase-slides></div>
       </figure>
       <div class="axis-shell screen-hero-inner">
         <div class="screen-hero-copy">
@@ -63,7 +62,7 @@
               <button class="screen-button screen-button--primary" type="button" data-showcase-play><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#play"></use></svg>Watch</button>
             </div>
           </div>
-          <div class="screen-feature-controls" data-showcase-controls role="group" aria-label="Choose a featured video" hidden></div>
+          <div class="screen-feature-controls" data-showcase-controls role="group" aria-label="Choose a featured release" hidden></div>
         </div>
       </div>
     </section>
@@ -110,8 +109,7 @@
     <div class="axis-shell">
       <div class="varta-footer">
         <a class="varta-brand" href="/" aria-label="VARTA by SQUARGRAPH™ home">
-          <img class="varta-mark" src="/assets/logo/varta-web.svg" alt="" width="1000" height="1000">
-          <span class="varta-wordmark">VARTA<small>by <img class="varta-squargraph-logo" src="/logo-g-v2.webp" alt="" width="502" height="57" loading="lazy"></small></span>
+          <span class="varta-wordmark"><img class="varta-wordmark-img" src="/assets/logo/varta-wordmark-480.webp" srcset="/assets/logo/varta-wordmark-480.webp 480w, /assets/logo/varta-wordmark-960.webp 960w" sizes="(max-width: 480px) 120px, 148px" alt="VARTA" width="480" height="98"><small>by <img class="varta-squargraph-logo" src="/logo-g-v2.webp" alt="" width="502" height="57" loading="lazy"></small></span>
         </a>
         <nav class="varta-footer-social" aria-label="VARTA social profiles">
           <a class="screen-button screen-button--outline screen-mark-button" href="https://www.youtube.com/@watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on YouTube" title="VARTA on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>

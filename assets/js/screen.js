@@ -226,73 +226,125 @@ function mostWatched(videos) {
     .sort((first, second) => second.views - first.views || latestFirst(first, second));
 }
 
+const slideCount = 5;
+const slideDelay = 6500;
+let slideTimer;
+let coverOverrides;
+
+async function loadCovers() {
+  if (coverOverrides) return coverOverrides;
+  try {
+    const response = await fetch('/assets/data/covers.json', { signal: AbortSignal.timeout(6000) });
+    const data = response.ok ? await response.json() : {};
+    coverOverrides = data && typeof data.covers === 'object' && data.covers ? data.covers : {};
+  } catch {
+    coverOverrides = {};
+  }
+  return coverOverrides;
+}
+
+function coverSources(item) {
+  const manual = coverOverrides?.[item.id];
+  const standard = safeHttps(item.thumbnail) || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
+  const sources = [];
+  if (typeof manual === 'string' && /^\/assets\/covers\/[\w.-]+$/.test(manual)) sources.push(manual);
+  sources.push(`https://i.ytimg.com/vi/${item.id}/maxresdefault.jpg`, standard);
+  return sources;
+}
+
 function renderShowcase(channel) {
   if (!showcase || player?.open) return;
   const intro = showcase.querySelector('[data-showcase-intro]');
   const content = showcase.querySelector('[data-showcase-content]');
   const controls = showcase.querySelector('[data-showcase-controls]');
-  const poster = showcase.querySelector('[data-showcase-poster]');
+  const slideLayer = showcase.querySelector('[data-showcase-slides]');
   const videos = (channel?.videos ?? []).filter(item => item.embeddable !== false && videoId.test(item.id) && item.title)
     .map(item => ({ ...item, channel: 'VARTA' })).sort(latestFirst);
-  const latest = videos[0];
-  if (!latest) {
+  const features = videos.slice(0, slideCount);
+  if (!features.length) {
     intro.hidden = false;
     content.hidden = true;
     controls.hidden = true;
     controls.replaceChildren();
+    slideLayer.replaceChildren();
     delete controls.dataset.signature;
-    poster.hidden = true;
-    delete poster.dataset.video;
+    clearInterval(slideTimer);
     latestVideoId = undefined;
     return;
   }
-  const popular = mostWatched(videos).filter(item => item.id !== latest.id).slice(0, 3);
-  const features = [latest, ...popular];
+  const latest = features[0];
   const signature = JSON.stringify(features.map(item => [item.id, item.title, item.thumbnail]));
   if (controls.dataset.signature === signature) return;
   if (latestVideoId !== latest.id || !features.some(item => item.id === featuredVideoId)) featuredVideoId = latest.id;
   latestVideoId = latest.id;
+  controls.dataset.signature = signature;
 
   const meta = showcase.querySelector('[data-showcase-meta]');
   const title = showcase.querySelector('[data-showcase-title]');
   const play = showcase.querySelector('[data-showcase-play]');
+  const slides = features.map(item => {
+    const slide = element('img', 'screen-slide');
+    slide.alt = '';
+    slide.decoding = 'async';
+    slide.width = 1280;
+    slide.height = 720;
+    return slide;
+  });
   const buttons = features.map((item, index) => {
     const button = element('button', 'screen-feature-dot');
     button.type = 'button';
-    const label = (index === 0 ? 'Latest: ' : 'Most watched: ') + item.title;
+    const label = (index === 0 ? 'Latest release: ' : `Release ${index + 1}: `) + item.title;
     button.setAttribute('aria-label', label);
     button.title = label;
-    button.addEventListener('click', () => select(item));
+    button.addEventListener('click', () => { select(item); restart(); });
     return button;
   });
+  slideLayer.replaceChildren(...slides);
+  loadCovers().then(() => features.forEach((item, index) => {
+    const slide = slides[index];
+    const queue = coverSources(item);
+    const next = () => {
+      const source = queue.shift();
+      if (source) slide.src = source;
+      else slide.remove();
+    };
+    slide.onload = () => {
+      if (slide.naturalWidth < 400 && queue.length) next();
+      else slide.dataset.ready = 'true';
+    };
+    slide.onerror = next;
+    next();
+  }));
+
   function select(item) {
     featuredVideoId = item.id;
-    meta.textContent = item.id === latest.id ? 'Latest release' : 'Most watched';
+    const index = features.indexOf(item);
+    meta.textContent = index === 0 ? 'Latest release' : 'Recent release';
     title.textContent = item.title;
     play.setAttribute('aria-label', `Watch ${item.title}`);
     play.onclick = () => showPlayer(item, 'videos', youtubeUrl(item, 'videos'), play);
-    buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(features[index].id === item.id)));
-    if (poster.dataset.video === item.id) return;
-    const high = `https://i.ytimg.com/vi/${item.id}/maxresdefault.jpg`;
-    const standard = safeHttps(item.thumbnail) || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
-    poster.dataset.video = item.id;
-    poster.hidden = true;
-    poster.onload = () => {
-      if (poster.naturalWidth < 400 && poster.src === high && high !== standard) poster.src = standard;
-      else poster.hidden = false;
-    };
-    poster.onerror = () => {
-      if (poster.src === high && high !== standard) poster.src = standard;
-      else poster.hidden = true;
-    };
-    poster.src = high;
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+    slides.forEach((slide, i) => slide.classList.toggle('is-active', i === index));
   }
-  controls.dataset.signature = signature;
+  function advance() {
+    if (document.hidden || player?.open) return;
+    select(features[(features.indexOf(features.find(item => item.id === featuredVideoId)) + 1) % features.length]);
+  }
+  function restart() {
+    clearInterval(slideTimer);
+    if (features.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    slideTimer = setInterval(advance, slideDelay);
+  }
+  showcase.onmouseenter = () => clearInterval(slideTimer);
+  showcase.onmouseleave = restart;
+  showcase.onfocusin = () => clearInterval(slideTimer);
+  showcase.onfocusout = restart;
   controls.replaceChildren(...buttons);
   controls.hidden = features.length < 2;
   content.hidden = false;
   intro.hidden = true;
   select(features.find(item => item.id === featuredVideoId));
+  restart();
 }
 
 function setupShelf(section) {
