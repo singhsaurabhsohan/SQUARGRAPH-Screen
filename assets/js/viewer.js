@@ -118,6 +118,7 @@ export async function setupViewer() {
   function render() {
     button.textContent = account ? 'Account' : 'Sign in';
     button.setAttribute('aria-haspopup', 'dialog');
+    button.toggleAttribute('data-signed-in', Boolean(account));
   }
   button.addEventListener('click', () => (account ? showAccount() : showSignIn()));
   document.addEventListener('screen-library-change', event => {
