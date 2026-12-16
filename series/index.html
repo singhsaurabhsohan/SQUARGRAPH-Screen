@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  <title>Series | VARTA by SQUARGRAPH™</title>
+  <meta name="description" content="Watch VARTA series and episodes.">
+  <link rel="canonical" href="https://watch.squargraph.com/series/">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/logo/varta-favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/logo/varta-favicon-32.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/logo/varta-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
+  <link rel="stylesheet" href="/assets/css/screen.css?v=16">
+  <script type="module" src="/assets/js/series.js?v=1"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="axis-header screen-header">
+    <div class="axis-shell screen-header-inner">
+      <a class="varta-brand" href="/" aria-label="VARTA by SQUARGRAPH™ home">
+          <span class="varta-wordmark"><img class="varta-wordmark-img" src="/assets/logo/varta-wordmark-480.webp" srcset="/assets/logo/varta-wordmark-480.webp 480w, /assets/logo/varta-wordmark-960.webp 960w" sizes="(max-width: 480px) 120px, 148px" alt="VARTA" width="480" height="98"><small>by <img class="varta-squargraph-logo" src="/logo-g-v2.webp" alt="" width="502" height="57"></small></span>
+        </a>
+    </div>
+  </header>
+  <main class="screen-main" id="main">
+    <section class="series-hero" data-series-hero hidden>
+      <img class="series-hero-cover" data-series-cover alt="" width="1280" height="720">
+      <div class="series-hero-copy axis-shell">
+        <p class="series-meta" data-series-meta></p>
+        <h1 data-series-title></h1>
+        <p class="series-description" data-series-description></p>
+        <div class="series-actions">
+          <button class="screen-button screen-button--primary" type="button" data-series-play><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#play"></use></svg><span data-series-play-label>Play</span></button>
+          <button class="screen-button screen-button--outline" type="button" data-series-share>Copy link</button>
+          <span class="screen-action-status" data-series-status role="status"></span>
+        </div>
+      </div>
+    </section>
+    <div class="axis-shell series-body" data-series-body hidden>
+      <section class="series-stage" data-series-stage hidden aria-label="Player"></section>
+      <div class="series-seasons" data-series-seasons role="tablist" aria-label="Seasons"></div>
+      <ol class="series-episodes" data-series-episodes></ol>
+    </div>
+    <div class="axis-shell series-empty" data-series-empty hidden>
+      <h1>Series not found</h1>
+      <p>This series is not available. <a href="/">Back to VARTA</a></p>
+    </div>
+  </main>
+  <footer class="axis-footer screen-footer"><div class="axis-shell"><p>© 2026 SQUARGRAPH™ · <a href="/">VARTA</a> · <a href="/privacy/">Privacy</a></p></div></footer>
+</body>
+</html>

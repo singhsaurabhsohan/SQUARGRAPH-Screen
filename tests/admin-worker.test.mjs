@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../workers/screen.js';
-import { normaliseConfig } from '../workers/admin.js';
+import { normaliseConfig, normaliseCatalogue } from '../workers/admin.js';
 
 const MAIL = 'owner@example.test';
 const env = { ADMIN_EMAIL: MAIL, ADMIN_SECRET: 'x'.repeat(40), GITHUB_TOKEN: 'ghp_test', RESEND_API_KEY: 're_test', ASSETS: { fetch: () => new Response('asset') } };
@@ -89,4 +89,25 @@ test('site settings are validated and normalised', () => {
   assert.equal(c.overrides.abcdefghijk.focus, 'top');
   assert.throws(() => normaliseConfig({ social: { facebook: 'javascript:alert(1)' } }));
   assert.throws(() => normaliseConfig({ announcement: { link: 'http://insecure.example' } }));
+});
+
+test('catalogue is validated: ids, duplicates, episode clamps', () => {
+  const c = normaliseCatalogue({ series: [
+    { title: 'My Show', genre: 'Drama', year: 2026, episodes: [{ video: 'abcdefghijk', season: 99, number: 0 }, { video: 'abcdefghijk' }, { video: 'bad' }] },
+    { title: 'My Show' }
+  ] });
+  assert.equal(c.series[0].id, 'my-show');
+  assert.equal(c.series[1].id, 'my-show-2');
+  assert.equal(c.series[0].episodes.length, 1);
+  assert.deepEqual([c.series[0].episodes[0].season, c.series[0].episodes[0].number], [50, 1]);
+  assert.throws(() => normaliseCatalogue({ series: [{ title: '' }] }));
+  assert.throws(() => normaliseCatalogue({ series: [{ title: 'X', cover: 'https://evil/x.webp' }] }));
+});
+
+test('catalogue endpoint saves for a signed-in admin only', async () => {
+  assert.equal((await call('/api/admin/catalogue')).status, 401);
+  const { cookie } = await signIn();
+  const res = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: { series: [{ title: 'Show', episodes: [{ video: 'abcdefghijk' }] }] } });
+  assert.equal(res.status, 200);
+  assert.equal(JSON.parse(files.get('assets/data/catalogue.json')).series[0].id, 'show');
 });

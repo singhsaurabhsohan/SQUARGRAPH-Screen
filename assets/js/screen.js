@@ -274,6 +274,38 @@ function todayIst() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
+async function renderSeries() {
+  const section = document.querySelector('[data-series-shelf]');
+  if (!section) return;
+  let list = [];
+  try {
+    const response = await fetch('/assets/data/catalogue.json', { signal: AbortSignal.timeout(6000) });
+    list = response.ok ? ((await response.json()).series ?? []) : [];
+  } catch {}
+  list = list.filter(item => item?.published !== false && /^[a-z0-9-]+$/.test(item.id ?? '') && item.title && item.episodes?.length);
+  const signature = JSON.stringify(list.map(item => [item.id, item.title, item.cover, item.episodes.length]));
+  section.hidden = !list.length;
+  const results = section.querySelector('[data-series-results]');
+  if (results.dataset.signature === signature) return;
+  results.dataset.signature = signature;
+  results.replaceChildren(...list.map(item => {
+    const link = element('a', 'screen-tile screen-series-tile');
+    link.href = `/series/?s=${encodeURIComponent(item.id)}`;
+    const image = element('img');
+    const first = item.episodes.find(ep => videoId.test(ep.video));
+    image.src = localCover(item.cover) || (first ? `https://i.ytimg.com/vi/${first.video}/hqdefault.jpg` : '/assets/images/screen-hero.webp');
+    image.alt = '';
+    image.width = 480;
+    image.height = 270;
+    image.loading = 'lazy';
+    const copy = element('span');
+    copy.append(element('strong', '', item.title),
+      element('small', '', [item.genre, `${item.episodes.length} episode${item.episodes.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')));
+    link.append(image, copy);
+    return link;
+  }));
+}
+
 function applySiteSettings() {
   const config = heroConfig ?? {};
   const today = todayIst();
@@ -729,6 +761,7 @@ async function refresh() {
     let source = channels.find(channel => channel.id === vartaId);
     if (!source) throw new Error('VARTA feed unavailable');
     applySiteSettings();
+    renderSeries();
     const hidden = new Set(Array.isArray(heroConfig?.hiddenVideos) ? heroConfig.hiddenVideos : []);
     if (hidden.size && Array.isArray(source.videos)) source = { ...source, videos: source.videos.filter(item => !hidden.has(item.id)) };
     catalogue = [source];

@@ -21,6 +21,7 @@ Recommended: add a Cloudflare rate-limiting rule for `/api/admin/verify` and `/a
 - Autoplay on/off and seconds per slide.
 - Overview: video count, total views, top videos, current settings, quick links.
 - Videos: hide any video from the whole site, pin up to 6 to the start of Latest.
+- Series: create shows with seasons and episodes from your YouTube videos (cover, genre, year, description, publish on/off). Published series get a Series row on the home page and a page at /series/?s=name with Play, Resume and autoplay to the next episode.
 - Site: announcement bar (message, link, dates), Instagram and Facebook links, turn sections off or rename their headings.
 - Hero look: per-slide cover focus (top, centre, bottom) and text shade.
 - Media library: upload, browse, delete covers (stored in `assets/covers/`).

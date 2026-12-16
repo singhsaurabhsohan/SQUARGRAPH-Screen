@@ -5,6 +5,7 @@
 const REPO = 'singhsaurabhsohan/SQUARGRAPH-Screen';
 const BRANCH = 'main';
 const CONFIG_PATH = 'assets/data/covers.json';
+const CATALOGUE_PATH = 'assets/data/catalogue.json';
 const CODE_TTL = 10 * 60;
 const SESSION_TTL = 12 * 60 * 60;
 const COOKIE = '__Host-varta_admin';
@@ -168,6 +169,31 @@ export function normaliseConfig(input) {
   };
 }
 
+const slugify = value => text(value, 80).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+export function normaliseCatalogue(input) {
+  if (!input || typeof input !== 'object') throw new Error('Invalid catalogue');
+  const used = new Set();
+  const series = (Array.isArray(input.series) ? input.series : []).slice(0, 40).map(item => {
+    const title = text(item?.title, 80);
+    if (!title) throw new Error('Every series needs a title');
+    let id = slugify(item.id) || slugify(title) || 'series';
+    for (let n = 2; used.has(id); n++) id = `${slugify(item.id) || slugify(title) || 'series'}-${n}`;
+    used.add(id);
+    const seen = new Set();
+    const episodes = (Array.isArray(item.episodes) ? item.episodes : []).slice(0, 200).flatMap(ep => {
+      const video = typeof ep?.video === 'string' ? ep.video.trim() : '';
+      if (!videoId.test(video) || seen.has(video)) return [];
+      seen.add(video);
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || lo));
+      return [{ video, title: text(ep.title, 120), season: clamp(ep.season, 1, 50), number: clamp(ep.number, 1, 999) }];
+    });
+    const year = Math.round(Number(item.year));
+    return { id, title, description: text(item.description, 400), genre: text(item.genre, 30), year: year >= 1900 && year <= 2100 ? year : 0,
+      cover: cover(item.cover), published: item.published !== false, episodes };
+  });
+  return { version: 1, series };
+}
+
 function isWebp(bytes) {
   const head = String.fromCharCode(...bytes.slice(0, 12));
   return head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP';
@@ -226,6 +252,19 @@ async function handleApi(request, env, route, url) {
       try { config = normaliseConfig(await request.json()); } catch (e) { return fail(e.message); }
       await commit(env, CONFIG_PATH, toB64(JSON.stringify(config, null, 2) + '\n'), 'Admin: update hero and settings');
       return json({ ok: true, config });
+    }
+    if (route === 'catalogue' && request.method === 'GET') {
+      let file;
+      try { file = await gh(env, `contents/${CATALOGUE_PATH}?ref=${BRANCH}`); } catch (e) { if (e.status === 404) return json({ catalogue: normaliseCatalogue({}) }); throw e; }
+      let stored = {};
+      try { stored = JSON.parse(fromB64(file.content)); } catch {}
+      return json({ catalogue: normaliseCatalogue(stored) });
+    }
+    if (route === 'catalogue' && request.method === 'PUT') {
+      let catalogue;
+      try { catalogue = normaliseCatalogue(await request.json()); } catch (e) { return fail(e.message); }
+      await commit(env, CATALOGUE_PATH, toB64(JSON.stringify(catalogue, null, 2) + '\n'), 'Admin: update series catalogue');
+      return json({ ok: true, catalogue });
     }
     if (route === 'history' && request.method === 'GET') {
       const list = await gh(env, `commits?path=${CONFIG_PATH}&sha=${BRANCH}&per_page=15`);

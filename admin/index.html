@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=4">
-  <script type="module" src="/admin/admin.js?v=3"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=5">
+  <script type="module" src="/admin/admin.js?v=4"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -38,6 +38,7 @@
         <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
         <button role="tab" data-tab="slides" aria-selected="false">Hero slides</button>
         <button role="tab" data-tab="videos" aria-selected="false">Videos</button>
+        <button role="tab" data-tab="series" aria-selected="false">Series</button>
         <button role="tab" data-tab="site" aria-selected="false">Site</button>
         <button role="tab" data-tab="media" aria-selected="false">Media library</button>
         <button role="tab" data-tab="history" aria-selected="false">History</button>
@@ -70,6 +71,16 @@
           <p>Control what shows on the site. <b>Hide</b> removes a video from the hero, Latest, Most watched and search. <b>Pin</b> moves it to the start of the Latest row (up to 6). Saving applies after the next site rebuild.</p>
         </div>
         <div id="videoRows" class="ad-rows"></div>
+      </div>
+
+      <div id="tab-series" hidden>
+        <div class="ad-panel">
+          <h1>Series</h1>
+          <p>Group videos into shows with seasons and episodes. Published series appear in a Series row on the home page and get their own page with autoplay to the next episode. Episodes use videos from your YouTube channel.</p>
+          <div><button id="addSeries" class="ad-btn" type="button">Add series</button></div>
+        </div>
+        <div id="seriesRows" class="ad-rows"></div>
+        <datalist id="feedVideos"></datalist>
       </div>
 
       <div id="tab-site" hidden>
