@@ -33,7 +33,7 @@
 .screen-header-actions { display: flex; align-items: center; gap: 6px; }
 .screen-icon-button { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--screen-panel); color: var(--ink); cursor: pointer; font: 700 18px Satoshi, sans-serif; line-height: 1; }
 .screen-icon-button:hover { background: var(--screen-hover); }
-.screen-library-toggle { width: auto; padding-inline: 10px; font-size: 13px; white-space: nowrap; }
+.screen-library-toggle, .screen-viewer-toggle { width: auto; padding-inline: 10px; font-size: 13px; white-space: nowrap; }
 .screen-search-toggle span { position: relative; display: block; width: 14px; height: 14px; margin: -2px 2px 0 0; border: 1.8px solid currentColor; border-radius: 50%; }
 .screen-search-toggle span::after { position: absolute; right: -5px; bottom: -3px; width: 7px; height: 1.8px; border-radius: 1px; background: currentColor; transform: rotate(47deg); content: ''; }
 
@@ -212,7 +212,7 @@
 .series-episode-button { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 16px; align-items: center; width: 100%; padding: 8px; border: 1px solid #ffffff1f; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .series-episode-button:hover, .series-episode[data-current="true"] .series-episode-button { border-color: var(--accent, #ff7043); }
 .series-episode-button img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
-.series-episode-copy { display: grid; gap: 4px; }
+.series-episode-copy { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .series-episode-copy small { color: #a29d96; }
 .series-empty { padding-block: 120px; }
 /* Series shelf and Top 10 on the home page */
@@ -233,3 +233,23 @@
 .screen-account-form label { display: grid; gap: 6px; font-weight: 700; font-size: 13px; }
 .screen-account-form input { min-height: 44px; padding: 8px 12px; border: 1px solid #ffffff33; border-radius: 7px; background: #0f0f13; color: inherit; font: inherit; }
 .screen-account .screen-dialog-close { position: absolute; top: 10px; right: 10px; }
+
+@media (max-width: 480px) {
+  .series-episode-button { grid-template-columns: 112px minmax(0, 1fr); gap: 10px; }
+  .series-hero { min-height: 52svh; }
+  .series-hero-copy { padding-block: 90px 24px; }
+  .series-stage-bar .screen-button { width: 100%; }
+}
+@media (max-width: 400px) {
+  .screen-header-actions { gap: 3px; }
+  .screen-header-actions .screen-icon-button { height: 38px; min-width: 38px; }
+  .screen-library-toggle, .screen-viewer-toggle { padding-inline: 8px; font-size: 12px; }
+  .varta-wordmark-img { width: 108px; }
+  .screen-announce { font-size: 13px; padding-inline: 12px; }
+}
+@media (min-width: 1600px) {
+  .screen-shelf { grid-auto-columns: 280px; }
+}
+.screen-viewer-toggle { border-color: var(--accent, #ff7043); background: var(--accent, #ff7043); color: #1a0d08; }
+.screen-viewer-toggle:hover { background: #ff8560; }
+.screen-viewer-toggle[data-signed-in] { border-color: var(--line); background: var(--screen-panel); color: var(--ink); }

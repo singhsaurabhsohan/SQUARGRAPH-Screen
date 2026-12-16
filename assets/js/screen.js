@@ -1,7 +1,7 @@
 import { library, trackPlayback } from './screen-library.js?v=1';
 import { screenIcon } from './screen-icons.js';
 import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=4';
-import { setupViewer } from './viewer.js?v=1';
+import { setupViewer } from './viewer.js?v=2';
 
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
