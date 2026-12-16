@@ -40,6 +40,13 @@
       "button": "",
       "hidden": false,
       "focus": "center"
+    },
+    "3C4orxf0yYE": {
+      "cover": "",
+      "link": "",
+      "button": "",
+      "hidden": true,
+      "focus": "center"
     }
   },
   "slides": []
