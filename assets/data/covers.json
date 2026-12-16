@@ -1,8 +1,44 @@
 {
   "version": 2,
+  "announcement": {
+    "enabled": false,
+    "text": "",
+    "link": "",
+    "from": "",
+    "to": ""
+  },
+  "social": {
+    "instagram": "",
+    "facebook": ""
+  },
+  "sections": {
+    "latest": {
+      "show": true,
+      "title": ""
+    },
+    "popular": {
+      "show": true,
+      "title": ""
+    },
+    "playlists": {
+      "show": true,
+      "title": ""
+    }
+  },
+  "hiddenVideos": [],
+  "pinnedVideos": [],
+  "shade": 100,
   "mode": "auto",
   "autoplay": true,
   "interval": 6.5,
-  "overrides": {},
+  "overrides": {
+    "5xsmv6JH8XI": {
+      "cover": "/assets/covers/how-one-man-s-no-stopped-world-war-iii-1-mxq3v8ot.webp",
+      "link": "",
+      "button": "",
+      "hidden": false,
+      "focus": "center"
+    }
+  },
   "slides": []
 }
