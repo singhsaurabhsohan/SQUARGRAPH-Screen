@@ -25,7 +25,23 @@ function entryFor(item, field) {
   return { id: item.id, field, title: item.title.slice(0, 220), channel: item.channel?.slice(0, 100) || '', embeddable: item.embeddable !== false };
 }
 
+function mergeUnique(first, second, limit, key) {
+  const seen = new Set();
+  return [...first, ...second].filter(entry => { const k = key(entry); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, limit);
+}
+
 export const library = {
+  snapshot() { return { saved: state.saved, history: state.history }; },
+  // Merge another copy (from a viewer account) into this device: union, local entries win.
+  merge(remote) {
+    const saved = (Array.isArray(remote?.saved) ? remote.saved : []).filter(isTitle);
+    const history = (Array.isArray(remote?.history) ? remote.history : []).filter(entry => isTitle(entry) && entry.field === 'videos' && Number.isFinite(entry.position));
+    state = {
+      saved: mergeUnique(state.saved, saved, 60, e => `${e.field}:${e.id}`),
+      history: mergeUnique(state.history, history, 24, e => e.id),
+    };
+    save('sync');
+  },
   get saved() { return state.saved; },
   get history() { return state.history; },
   has(item, field) { return state.saved.some(entry => entry.id === item.id && entry.field === field); },

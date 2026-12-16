@@ -4,6 +4,9 @@
   "compatibility_date": "2026-06-03",
   "keep_vars": true,
   "previews": {},
+  "d1_databases": [
+    { "binding": "VIEWERS", "database_name": "varta-viewers", "database_id": "ed039e1d-182f-47b5-be0b-a48451be09ae" }
+  ],
   "routes": [
     { "pattern": "watch.squargraph.com", "custom_domain": true }
   ],
@@ -11,6 +14,6 @@
     "directory": ".",
     "binding": "ASSETS",
     "html_handling": "force-trailing-slash",
-    "run_worker_first": ["/api/uploads", "/api/uploads/", "/api/youtube/*", "/api/admin/*"]
+    "run_worker_first": ["/api/uploads", "/api/uploads/", "/api/youtube/*", "/api/admin/*", "/api/me/*"]
   }
 }

@@ -28,3 +28,9 @@ Recommended: add a Cloudflare rate-limiting rule for `/api/admin/verify` and `/a
 - History: load an earlier version of the settings into the editor.
 
 Settings live in `assets/data/covers.json` and can still be edited by hand on GitHub.
+
+## Viewer accounts
+
+Viewers sign in with an emailed one-time code (Account button in the site header). Their saved titles and viewing progress sync through the D1 database `varta-viewers` (binding `VIEWERS` in `wrangler.jsonc`). It uses the same `ADMIN_SECRET`, `RESEND_API_KEY` and `MAIL_FROM` values.
+
+To let any viewer receive codes you must verify a sending domain in Resend (Domains > Add domain, then add the DNS records it shows in Cloudflare) and set `MAIL_FROM` to an address on it, for example `VARTA <hello@your-domain>`. Until then Resend only delivers to the email that owns the Resend account.

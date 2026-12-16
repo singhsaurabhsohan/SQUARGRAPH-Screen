@@ -1,5 +1,6 @@
 import { handleYouTube } from './youtube.js';
 import { handleAdmin } from './admin.js';
+import { handleViewer } from './viewer.js';
 
 const uploadFeed = 'https://squargraph-screen.vercel.app/api/uploads';
 
@@ -8,6 +9,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname.startsWith('/api/youtube/')) return handleYouTube(request, env);
     if (pathname.startsWith('/api/admin/')) return handleAdmin(request, env);
+    if (pathname.startsWith('/api/me/')) return handleViewer(request, env);
     if (pathname !== '/api/uploads' && pathname !== '/api/uploads/') {
       return env.ASSETS.fetch(request);
     }

@@ -306,3 +306,5 @@ export async function handleAdmin(request, env) {
   const route = url.pathname.replace(/^\/api\/admin\/?/, '').replace(/\/$/, '');
   return handleApi(request, env, route, url);
 }
+
+export { sign, open, codeFor, readCookie, json, fail, same, b64url, text as cleanText };
