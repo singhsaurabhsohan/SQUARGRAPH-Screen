@@ -253,7 +253,73 @@ function applyConfig(config) {
   site.pinned = [...(config.pinnedVideos || [])];
 }
 
+// ---- series ----
+let seriesList = null;
+function blankEpisode(list) {
+  const last = list.at(-1);
+  return { video: '', title: '', season: last?.season || 1, number: (last?.number || 0) + 1 };
+}
+async function loadSeries() {
+  if (!seriesList) {
+    try { seriesList = (await api('catalogue')).catalogue.series; } catch (error) { return say($('status'), error.message, 'error'); }
+  }
+  if (!feed.length) await loadFeed();
+  $('feedVideos').replaceChildren(...feed.map(v => el('option', { value: v.id, label: v.title })));
+  renderSeries();
+}
+function renderSeries() {
+  const box = $('seriesRows');
+  if (!seriesList.length) return box.replaceChildren(el('p', { class: 'ad-panel' }, 'No series yet. Click "Add series".'));
+  box.replaceChildren(...seriesList.map((item, index) => {
+    const input = (key, props) => { const node = el('input', { value: item[key] ?? '', ...props }); node.addEventListener('input', () => { item[key] = node.value; }); return node; };
+    const file = el('input', { type: 'file', accept: 'image/*', hidden: true });
+    file.addEventListener('change', async () => {
+      if (!file.files[0]) return;
+      try { item.cover = await uploadCover(file.files[0], item.title || 'series'); renderSeries(); } catch (error) { say($('status'), error.message, 'error'); }
+    });
+    const published = el('input', { type: 'checkbox', checked: item.published !== false });
+    published.addEventListener('change', () => { item.published = published.checked; });
+    const cover = el('div', { class: 'ad-cover' },
+      el('div', { class: 'ad-stage' }, item.cover ? el('img', { src: item.cover, alt: '' }) : el('div', { class: 'ad-empty' }, 'Uses first episode')),
+      el('div', { class: 'ad-cover-actions' },
+        el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => file.click() }, 'Upload'),
+        el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => openPicker({ get cover() { return item.cover; }, set cover(v) { item.cover = v; renderSeries(); } }) }, 'Library'),
+        ...(item.cover ? [el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { item.cover = ''; renderSeries(); } }, 'Remove')] : []), file));
+    const episodes = (item.episodes ||= []).map((ep, i) => {
+      const video = el('input', { value: ep.video, placeholder: 'Pick a video or paste a YouTube link', list: 'feedVideos' });
+      video.addEventListener('change', () => { const id = youtubeId(video.value); ep.video = id || video.value; if (id && !ep.title) { ep.title = feed.find(v => v.id === id)?.title || ''; } renderSeries(); });
+      const number = (key, label, min) => { const n = el('input', { type: 'number', min, max: key === 'season' ? 50 : 999, value: ep[key] }); n.addEventListener('input', () => { ep[key] = Number(n.value) || min; }); return field(label, n); };
+      const title = el('input', { type: 'text', maxLength: 120, value: ep.title, placeholder: 'Episode title (optional, defaults to the video title)' });
+      title.addEventListener('input', () => { ep.title = title.value; });
+      return el('div', { class: 'ad-episode' }, field('Video', video), el('div', { class: 'ad-pair' }, number('season', 'Season', 1), number('number', 'Episode', 1)), field('Title', title),
+        el('div', { class: 'ad-order' },
+          el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', disabled: i === 0, onclick: () => { [item.episodes[i - 1], item.episodes[i]] = [item.episodes[i], item.episodes[i - 1]]; renderSeries(); } }, 'Up'),
+          el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { item.episodes.splice(i, 1); renderSeries(); } }, 'Remove')));
+    });
+    return el('div', { class: 'ad-row' }, cover, el('div', { class: 'ad-fields' },
+      el('label', { class: 'ad-check' }, published, 'Published'),
+      field('Title', input('title', { type: 'text', maxLength: 80 })), field('Genre', input('genre', { type: 'text', maxLength: 30, placeholder: 'e.g. Drama' })),
+      field('Year', input('year', { type: 'number', min: 1900, max: 2100 })), field('Description', input('description', { type: 'text', maxLength: 400 })),
+      el('h2', {}, `Episodes (${item.episodes.length})`), ...episodes,
+      el('div', { class: 'ad-order' },
+        el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { item.episodes.push(blankEpisode(item.episodes)); renderSeries(); } }, 'Add episode'),
+        el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { if (confirm(`Delete the series "${item.title || 'Untitled'}"?`)) { seriesList.splice(index, 1); renderSeries(); } } }, 'Delete series'))));
+  }));
+}
+async function saveSeries() {
+  if (seriesList.some(item => !item.title?.trim())) return say($('status'), 'Every series needs a title.', 'error');
+  $('save').disabled = true;
+  say($('status'), 'Saving series…');
+  try {
+    const { catalogue } = await api('catalogue', { method: 'PUT', body: { series: seriesList.map(item => ({ ...item, year: Number(item.year) || 0 })) } });
+    seriesList = catalogue.series;
+    renderSeries();
+    say($('status'), 'Saved. The site rebuilds in about 1 to 2 minutes, then the Series row updates.', 'ok');
+  } catch (error) { say($('status'), error.message, 'error'); } finally { $('save').disabled = false; }
+}
+
 async function save() {
+  if (activeTab === 'series') return saveSeries();
   const list = mode === 'auto' ? autoRows : manualRows;
   for (const row of list) {
     if (!validLink(row.link || '')) return say($('status'), `Check the link for "${row.title || 'a slide'}". Use a YouTube link or one that starts with https://`, 'error');
@@ -286,15 +352,18 @@ async function save() {
 }
 
 // ---- views ----
-const tabs = ['overview', 'slides', 'videos', 'site', 'media', 'history'];
+const tabs = ['overview', 'slides', 'videos', 'series', 'site', 'media', 'history'];
+let activeTab = 'overview';
 function switchTab(name) {
+  activeTab = name;
   for (const tab of document.querySelectorAll('[data-tab]')) tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
   for (const id of tabs) $(`tab-${id}`).hidden = id !== name;
-  const editable = ['slides', 'videos', 'site'].includes(name);
+  const editable = ['slides', 'videos', 'series', 'site'].includes(name);
   $('bar').hidden = !editable;
   $('add').hidden = name !== 'slides' || mode !== 'manual';
   if (name === 'overview') renderOverview();
   if (name === 'videos') renderVideos();
+  if (name === 'series') loadSeries();
   if (name === 'media') loadLibrary($('library'));
   if (name === 'history') loadHistory();
 }
@@ -380,6 +449,7 @@ $('codeForm').addEventListener('submit', async event => {
 $('back').addEventListener('click', showLogin);
 $('signOut').addEventListener('click', async () => { try { await api('logout', { method: 'POST' }); } catch {} showLogin(); });
 $('save').addEventListener('click', save);
+$('addSeries').addEventListener('click', () => { seriesList.push({ id: '', title: '', description: '', genre: '', year: 0, cover: '', published: true, episodes: [] }); renderSeries(); });
 $('add').addEventListener('click', () => {
   if (manualRows.length >= MAX_MANUAL) return say($('status'), `Up to ${MAX_MANUAL} slides.`, 'error');
   manualRows.push({ kind: 'manual', title: '', label: '', link: '', button: '', cover: '', enabled: true, from: '', to: '', thumb: '' });

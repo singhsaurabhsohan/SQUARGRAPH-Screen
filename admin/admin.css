@@ -81,3 +81,5 @@ h2 { margin: 0; font-size: 18px; }
 .ad-vid .ad-actions { margin-top: 6px; gap: 18px; }
 select { min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 7px; background: #0f0f13; color: var(--ink); font: inherit; width: 100%; }
 @media (max-width: 640px) { .ad-sections > div, .ad-vid { grid-template-columns: minmax(0, 1fr); } }
+
+.ad-episode { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #0f0f13; }

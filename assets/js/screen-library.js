@@ -80,7 +80,7 @@ function loadIframeApi() {
   return iframeApi;
 }
 
-export function trackPlayback(frame, item) {
+export function trackPlayback(frame, item, onEnded) {
   let controller;
   let interval;
   let stopped = false;
@@ -99,6 +99,7 @@ export function trackPlayback(frame, item) {
         if (event.data === 0) {
           finished = true;
           library.clear(item.id);
+          try { onEnded?.(); } catch {}
         } else if (event.data === 1) {
           finished = false;
           hasPlayed = true;
