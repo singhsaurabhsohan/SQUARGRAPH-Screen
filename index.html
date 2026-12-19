@@ -22,8 +22,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=23">
-  <script type="module" src="/assets/js/screen.js?v=19"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=24">
+  <script type="module" src="/assets/js/screen.js?v=20"></script>
 </head>
 <body class="screen-browse">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -130,6 +130,10 @@
       <p class="screen-status" data-library-shelf-empty>Save titles to watch later.</p>
       <div class="screen-shelf" data-screen-results></div>
     </section>
+    <section class="screen-media" id="coming-soon" data-home-shelf data-coming-soon aria-labelledby="coming-soon-title" hidden>
+      <div class="screen-section-heading"><h2 id="coming-soon-title">Coming Soon</h2></div>
+      <div class="screen-shelf" data-screen-results></div>
+    </section>
     </div>
   </main>
   <footer class="axis-footer screen-footer">
@@ -160,15 +164,34 @@
     <a href="#my-list"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#bookmark"></use></svg>My List</a>
     <button type="button" data-viewer-button><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#account"></use></svg><span data-account-label>Account</span></button>
   </nav>
-  <dialog class="screen-search-dialog" data-search-dialog aria-labelledby="screen-search-title">
-    <div class="screen-dialog-heading">
-      <h2 id="screen-search-title">Search VARTA</h2>
-      <form method="dialog"><button class="screen-icon-button screen-dialog-close" type="submit" aria-label="Close search">×</button></form>
-    </div>
-    <div class="screen-search-body">
-      <label class="screen-visually-hidden" for="screen-search-input">Search videos and playlists</label>
-      <input id="screen-search-input" type="search" placeholder="Search videos and playlists" data-search-input autocomplete="off" autofocus>
-      <p class="screen-status" data-search-status role="status" hidden></p>
+  <dialog class="screen-search-dialog screen-discovery" data-search-dialog aria-modal="true"
+      aria-labelledby="screen-search-title" aria-describedby="screen-search-scope">
+    <div class="screen-discovery-inner">
+      <div class="screen-dialog-heading">
+        <h2 id="screen-search-title">Search VARTA</h2>
+        <form method="dialog"><button class="screen-icon-button screen-dialog-close" type="submit" aria-label="Close search">×</button></form>
+      </div>
+      <p id="screen-search-scope" class="screen-status">Search covers recent uploads and published series, plus public playlists.</p>
+      <form class="screen-discovery-form" role="search" data-search-form>
+        <label class="screen-visually-hidden" for="screen-search-input">Search titles</label>
+        <input id="screen-search-input" type="search" placeholder="Search titles" data-search-input autocomplete="off" maxlength="100" autofocus>
+        <button type="submit" class="screen-button screen-button--primary">Search</button>
+      </form>
+      <div class="screen-discovery-filters">
+        <label hidden>Genre<select data-search-filter="genre"></select></label>
+        <label hidden>Year<select data-search-filter="year"></select></label>
+        <label hidden>Type<select data-search-filter="type"></select></label>
+        <label hidden>Duration<select data-search-filter="duration"></select></label>
+        <button type="button" class="screen-button screen-button--outline" data-search-reset hidden>Reset filters</button>
+      </div>
+      <section class="screen-search-recent" data-search-recent aria-labelledby="screen-recent-title" hidden>
+        <div class="screen-section-heading">
+          <h3 id="screen-recent-title">Recent searches</h3>
+          <button class="screen-button screen-button--outline" type="button" data-search-clear>Clear recent searches</button>
+        </div>
+        <div class="screen-recent-items" data-search-recent-items></div>
+      </section>
+      <p class="screen-status screen-discovery-status" data-search-status role="status" aria-live="polite" aria-atomic="true"></p>
       <ul class="screen-search-results" data-search-results></ul>
     </div>
   </dialog>

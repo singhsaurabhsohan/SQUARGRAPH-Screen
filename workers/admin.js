@@ -1,3 +1,5 @@
+import { catalogueTeasers } from '../assets/js/screen-schedule.js';
+
 // Admin API for watch.squargraph.com. Sign-in is by a one-time code emailed to the single allowed address.
 // Variable: ADMIN_EMAIL (the only address allowed to sign in). Optional: MAIL_FROM.
 // Secrets (set in Cloudflare, never in the repo): ADMIN_SECRET (32+ chars), GITHUB_TOKEN, RESEND_API_KEY.
@@ -216,7 +218,7 @@ export function normaliseCatalogue(input) {
     titleIds.add(id);
     return { id, title, ...catalogueMetadata(item) };
   });
-  return { version: 1, series, titles };
+  return { version: 1, series, titles, upcoming: catalogueTeasers(input.upcoming) };
 }
 
 function isWebp(bytes) {
@@ -289,13 +291,17 @@ async function handleApi(request, env, route, url) {
       let input;
       try { input = await request.json(); } catch { return fail('Invalid catalogue'); }
       let previousSha;
-      if (input && typeof input === 'object' && !Object.hasOwn(input, 'titles')) {
+      const optional = ['titles', 'upcoming'].filter(key => input && typeof input === 'object' && !Object.hasOwn(input, key));
+      if (optional.length) {
         const stored = await gh(env, `contents/${CATALOGUE_PATH}?ref=${BRANCH}`).catch(error => {
           if (error.status !== 404) throw error;
           return null;
         });
         previousSha = stored?.sha ?? null;
-        if (stored?.content) input.titles = JSON.parse(fromB64(stored.content)).titles;
+        if (stored?.content) {
+          const current = JSON.parse(fromB64(stored.content));
+          for (const key of optional) input[key] = current[key];
+        }
       }
       let catalogue;
       try { catalogue = normaliseCatalogue(input); } catch (e) { return fail(e.message); }

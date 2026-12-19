@@ -139,3 +139,20 @@ test('catalogue metadata survives an admin save, reload and older series-only cl
   }
   assert.equal(normaliseCatalogue({ titles: [{ ...metadata, duration: -1 }] }).titles[0].duration, undefined);
 });
+
+test('scheduled public teasers survive round-trip and series-only admin saves', async () => {
+  const { cookie } = await signIn();
+  const upcoming = [{
+    title: 'Teaser fixture', releaseAt: '2029-08-04T10:30:00+05:30',
+    description: 'Fixture description', cover: '/assets/covers/sample.webp',
+  }];
+  const write = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: {
+    series: [], titles: [], upcoming: [...upcoming, { title: 'Invalid', releaseAt: '2029-02-29T10:00Z' }],
+  } });
+  assert.equal(write.status, 200);
+  assert.deepEqual((await write.json()).catalogue.upcoming, upcoming);
+  const seriesOnly = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: { series: [{ title: 'Series fixture' }] } });
+  assert.deepEqual((await seriesOnly.json()).catalogue.upcoming, upcoming);
+  const reload = await call('/api/admin/catalogue', { cookie });
+  assert.deepEqual((await reload.json()).catalogue.upcoming, upcoming);
+});

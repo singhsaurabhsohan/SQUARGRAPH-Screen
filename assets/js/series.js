@@ -1,6 +1,6 @@
 import { library, trackPlayback } from './screen-library.js?v=2';
 import { catalogueResource, hiddenVideoIds, publishedSeries, vartaFeed } from './screen-catalogue.js?v=1';
-import './screen.js?v=19';
+import './screen.js?v=20';
 
 const $ = selector => document.querySelector(selector);
 const params = new URLSearchParams(location.search);
