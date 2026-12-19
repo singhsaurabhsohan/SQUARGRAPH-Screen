@@ -1,5 +1,9 @@
+import { setupSearch } from './screen-search.js?v=1';
+import { isNewRelease } from './screen-discovery.js?v=1';
+import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=1';
+import { upcomingTeasers } from './screen-schedule.js?v=1';
 import { library, trackPlayback } from './screen-library.js?v=2';
-import { browseVideos, catalogueResource, hiddenVideoIds, playlistId, publishedSeries, titleUrl, vartaFeed, videoId, watchRanks } from './screen-catalogue.js?v=1';
+import { browseVideos, catalogueResource, hiddenVideoIds, playlistId, publishedSeries, titleEntries, titleUrl, vartaFeed, videoId, watchRanks } from './screen-catalogue.js?v=1';
 import { screenIcon } from './screen-icons.js';
 import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=5';
 import { setupViewer } from './viewer.js?v=3';
@@ -20,6 +24,8 @@ let stopTracking;
 let catalogue = [];
 let editorial;
 let blocked = new Set();
+let publicTitles = new Map();
+let scheduleTimer;
 let sharedTitle = new URLSearchParams(location.search);
 let featuredVideoId;
 let latestVideoId;
@@ -87,6 +93,7 @@ function nextVideo(id) {
 }
 
 export function showPlayer(item, type, source, trigger) {
+  stopPreview();
   if (!player) {
     player = element('dialog', 'screen-player');
     player.setAttribute('aria-labelledby', 'screen-player-title');
@@ -213,6 +220,7 @@ function renderCard(item, type, headingTag) {
   const body = element('div', 'screen-tile-body');
   body.append(element(headingTag, '', item.title));
   const details = element('p', 'screen-tile-details');
+  if (video && isNewRelease(item.published)) details.append(element('span', 'screen-badge', 'New'));
   if (item.published) {
     const date = new Date(item.published);
     if (!Number.isNaN(date.valueOf())) details.append(element('span', '', dates.format(date)));
@@ -237,6 +245,7 @@ function renderCard(item, type, headingTag) {
   actions.append(saveButton(item, type));
   if (canEmbed) actions.append(externalLink(`Open ${item.title} on YouTube`, source, 'screen-tile-source', 'youtube'));
   body.append(actions);
+  if (video) enablePreview(cover, previewId(item.id), item.title);
   article.append(cover, body);
   return article;
 }
@@ -290,13 +299,17 @@ function todayIst() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
+function previewId(id) {
+  return verifiedPreview(catalogue[0]?.videos ?? [], publicTitles.get(id)?.trailer, id);
+}
+
 function renderSeries(source) {
   const section = document.querySelector('[data-series-shelf]');
   if (!section) return;
   const list = publishedSeries(editorial, blocked, source?.videos);
   section.hidden = !list.length;
   const results = section.querySelector('[data-screen-results]');
-  const signature = JSON.stringify(list);
+  const signature = JSON.stringify(list.map(item => [item, previewId(`series:${item.id}`)]));
   if (results.dataset.signature === signature || results.contains(document.activeElement)) return;
   results.dataset.signature = signature;
   results.replaceChildren(...list.map(seriesCard));
@@ -316,10 +329,11 @@ function seriesCard(item) {
   image.height = 270;
   image.loading = 'lazy';
   const copy = element('span', 'screen-tile-body');
-  copy.append(element('strong', '', item.title),
+  copy.append(element('span', 'screen-badge', 'Series'), element('strong', '', item.title),
     element('small', '', [item.genre, `${item.episodes.length} episode${item.episodes.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')));
   link.append(image, copy);
   article.append(link);
+  enablePreview(link, previewId(`series:${item.id}`), item.title);
   return article;
 }
 
@@ -328,6 +342,7 @@ export function setTitleContext(config, content, source) {
   editorial = content;
   blocked = hiddenVideoIds(config, content);
   catalogue = [source];
+  publicTitles = titleEntries(source, config, content).entries;
 }
 
 function applySiteSettings() {
@@ -571,110 +586,9 @@ function safeHttps(value) {
   return null;
 }
 
-function searchTerm(value) {
-  return value.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
-}
-
-function buildSearchEntries(channels) {
-  const matches = [];
-  for (const channel of channels) {
-    for (const [field, id, label, path] of [['videos', videoId, 'Video', 'watch?v='], ['playlists', playlistId, 'Playlist', 'playlist?list=']]) {
-      for (const item of (channel[field] ?? [])) {
-        if (!id.test(item.id) || typeof item.title !== 'string') continue;
-        matches.push({ title: item.title, label, item: { ...item, channel: 'VARTA' }, field, url: `${yt}/${path}${item.id}` });
-      }
-    }
-  }
-  return matches;
-}
-
-function setupSearch() {
-  const toggle = document.querySelector('[data-screen-search]');
-  const dialog = document.querySelector('[data-search-dialog]');
-  if (!toggle || !dialog) return () => {};
-  const input = dialog.querySelector('[data-search-input]');
-  const list = dialog.querySelector('[data-search-results]');
-  const status = dialog.querySelector('[data-search-status]');
-  let entries = [];
-  let loaded = false;
-  let unavailable = false;
-
-  function renderResults() {
-    const query = searchTerm(input.value);
-    list.replaceChildren();
-    status.hidden = !query;
-    if (!query) return;
-    if (!loaded) {
-      status.textContent = unavailable ? 'The catalogue is temporarily unavailable.' : 'Loading the catalogue…';
-      return;
-    }
-    const terms = query.split(/\s+/);
-    const results = entries.filter(entry => {
-      const text = searchTerm(`${entry.title} ${entry.label}`);
-      return terms.every(term => text.includes(term));
-    });
-    if (!results.length) {
-      status.textContent = 'No titles match your search.';
-      return;
-    }
-    const visible = results.slice(0, 30);
-    status.textContent = visible.length < results.length ? `Showing ${visible.length} of ${results.length} results.`
-      : `${results.length} ${results.length === 1 ? 'result' : 'results'}`;
-    const nodes = visible.map(entry => {
-      const wrapper = element('li');
-      const canPlay = entry.item && entry.item.embeddable !== false;
-      const button = element(canPlay ? 'button' : 'a', 'screen-search-result');
-      if (canPlay) {
-        button.type = 'button';
-        button.addEventListener('click', () => {
-          dialog.close();
-          showPlayer(entry.item, entry.field, entry.url, trigger);
-        });
-      } else {
-        button.href = entry.url;
-      }
-      button.append(element('span', '', entry.title), element('small', '', entry.label));
-      wrapper.append(button);
-      return wrapper;
-    });
-    list.replaceChildren(...nodes);
-  }
-
-  toggle.hidden = false;
-  let trigger = toggle;
-  function openSearch() {
-    renderResults();
-    if (!dialog.open) dialog.showModal();
-    input.focus();
-  }
-  toggle.addEventListener('click', () => { trigger = toggle; openSearch(); });
-  document.querySelector('[data-mobile-search]')?.addEventListener('click', event => {
-    event.preventDefault();
-    trigger = event.currentTarget;
-    openSearch();
-  });
-  if (new URLSearchParams(location.search).has('search')) {
-    trigger = matchMedia('(max-width: 680px)').matches ? document.querySelector('[data-mobile-search]') ?? toggle : toggle;
-    openSearch();
-  }
-  input.addEventListener('input', renderResults);
-  dialog.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    dialog.close();
-  });
-  dialog.addEventListener('close', () => { if (!player?.open) trigger.focus(); });
-  return channels => {
-    unavailable = !channels;
-    if (channels) {
-      entries = buildSearchEntries(channels);
-      loaded = true;
-    }
-    if (dialog.open && !list.contains(document.activeElement)) renderResults();
-  };
-}
-
-const updateSearch = setupSearch();
+const updateSearch = setupSearch((item, trigger) => {
+  showPlayer({ ...item, channel: 'VARTA' }, 'playlists', youtubeUrl(item, 'playlists'), trigger);
+}, () => Boolean(player?.open));
 
 function vartaLibrary(entries) {
   if (!heroConfig || !editorial) return [];
@@ -811,7 +725,8 @@ function render(section, source) {
     section.hidden = !content.length;
     document.querySelector('[data-popular-nav]').hidden = section.hidden;
   }
-  const signature = JSON.stringify(content);
+  const signature = JSON.stringify(field === 'videos' ? content.map(item =>
+    [item, previewId(item.id), isNewRelease(item.published)]) : content);
   if (results.dataset.signature !== signature && !results.contains(document.activeElement) && !player?.open) {
     const headingTag = section.querySelector('.screen-section-heading h2') ? 'h3' : 'h4';
     results.replaceChildren(...content.map(item => renderCard(item, field, headingTag)));
@@ -831,6 +746,36 @@ function render(section, source) {
     heading.focus();
   }
   retry.hidden = !unavailable;
+}
+
+function renderUpcoming() {
+  const section = document.querySelector('[data-coming-soon]');
+  if (!section) return;
+  clearTimeout(scheduleTimer);
+  const teasers = upcomingTeasers(editorial?.upcoming);
+  section.hidden = !teasers.length;
+  const shelf = section.querySelector('[data-screen-results]');
+  shelf.replaceChildren(...teasers.map(teaser => {
+    const card = element('article', 'screen-tile screen-teaser');
+    const image = element('img');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.width = 480;
+    image.height = 270;
+    image.src = teaser.cover || '/assets/images/screen-hero.webp';
+    image.addEventListener('error', () => { image.src = '/assets/images/screen-hero.webp'; }, { once: true });
+    const body = element('div', 'screen-tile-body');
+    const time = element('time', '', dates.format(teaser.timestamp));
+    time.dateTime = teaser.releaseAt;
+    body.append(element('h3', '', teaser.title), time);
+    if (teaser.description) body.append(element('p', 'screen-status', teaser.description));
+    card.append(image, body);
+    return card;
+  }));
+  shelfUpdates.get(section)?.();
+  if (teasers.length) {
+    scheduleTimer = setTimeout(renderUpcoming, Math.max(0, Math.min(teasers[0].timestamp - Date.now(), 2_147_000_000)));
+  }
 }
 
 async function refresh() {
@@ -855,11 +800,12 @@ async function refresh() {
       videosDelayed: !feed || feed.videosDelayed || !Array.isArray(feed.videos),
       playlistsDelayed: !feed || feed.playlistsDelayed || !Array.isArray(feed.playlists),
     };
+    setTitleContext(config, content, source);
     renderSeries(source);
-    catalogue = [source];
+    renderUpcoming();
     updateLibraryShelves();
     renderShowcase(source);
-    updateSearch(source.videosDelayed && source.playlistsDelayed && !source.videos.length && !source.playlists.length ? null : catalogue);
+    updateSearch(source, config, content);
     sections.forEach(section => render(section, source));
     if (!source.videosDelayed || source.videos.length) showSharedTitle(catalogue);
   } catch {
@@ -875,6 +821,8 @@ if (sections.length) {
   refresh();
   setInterval(() => { if (!document.hidden) refresh(); }, refreshDelay);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && Date.now() - lastRefresh >= refreshDelay) refresh();
+    if (document.hidden) return;
+    renderUpcoming();
+    if (Date.now() - lastRefresh >= refreshDelay) refresh();
   });
 }
