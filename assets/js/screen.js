@@ -440,7 +440,12 @@ function renderShowcase(channel) {
     };
     slide.onload = () => {
       if (slide.naturalWidth < 400 && queue.length) next();
-      else slide.dataset.ready = 'true';
+      else {
+        slide.dataset.ready = 'true';
+        const customCover = slide.getAttribute('src') === item.cover;
+        slide.toggleAttribute('data-custom-cover', customCover);
+        if (slide.classList.contains('is-active')) title.classList.toggle('screen-visually-hidden', customCover);
+      }
     };
     slide.onerror = next;
     next();
@@ -452,6 +457,7 @@ function renderShowcase(channel) {
     meta.textContent = item.label;
     meta.hidden = !item.label;
     title.textContent = item.title;
+    title.classList.toggle('screen-visually-hidden', slides[index].hasAttribute('data-custom-cover'));
     play.setAttribute('aria-label', `${item.button} ${item.title}`);
     const buttonLabel = play.querySelector('[data-showcase-play-label]');
     if (buttonLabel) buttonLabel.textContent = item.button;
