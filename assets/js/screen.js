@@ -1,7 +1,8 @@
-import { library, trackPlayback } from './screen-library.js?v=1';
+import { library, trackPlayback } from './screen-library.js?v=2';
+import { browseVideos, catalogueResource, hiddenVideoIds, playlistId, publishedSeries, titleUrl, vartaFeed, videoId, watchRanks } from './screen-catalogue.js?v=1';
 import { screenIcon } from './screen-icons.js';
 import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=5';
-import { setupViewer } from './viewer.js?v=2';
+import { setupViewer } from './viewer.js?v=3';
 
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
@@ -10,21 +11,20 @@ const numbers = new Intl.NumberFormat(document.documentElement.lang);
 const dates = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
 const refreshDelay = 5 * 60 * 1000;
 const yt = 'https://www.youtube.com';
-const vartaId = 'UCwUs6lYQBYzfP1yheQXip4A';
 const retiredChannels = new Set(['stargazing lens', 'verveaevum']);
-const videoId = /^[\w-]{11}$/;
-const playlistId = /^[\w-]{10,100}$/;
 let requestInProgress = false;
 let lastRefresh = 0;
 let player;
 let lastTrigger;
 let stopTracking;
 let catalogue = [];
+let editorial;
+let blocked = new Set();
 let sharedTitle = new URLSearchParams(location.search);
 let featuredVideoId;
 let latestVideoId;
 
-function element(tag, className, text) {
+export function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -54,13 +54,14 @@ function iconButton(mark, label) {
   return button;
 }
 
-function youtubeUrl(item, field) {
+export function youtubeUrl(item, field) {
   return `${yt}/${field === 'videos' ? 'watch?v=' : 'playlist?list='}${item.id}`;
 }
 
-function saveButton(item, field) {
+export function saveButton(item, field, label = '') {
   const button = iconButton('bookmark', `My List: ${item.title}`);
   button.classList.add('screen-save-button');
+  if (label) button.append(document.createTextNode(label));
   button.dataset.saveKey = `${field}:${item.id}`;
   updateSaveButton(button, library.has(item, field));
   button.addEventListener('click', () => updateSaveButton(button, library.toggle(item, field)));
@@ -85,7 +86,7 @@ function nextVideo(id) {
   return next ? { ...next, channel: 'VARTA' } : null;
 }
 
-function showPlayer(item, type, source, trigger) {
+export function showPlayer(item, type, source, trigger) {
   if (!player) {
     player = element('dialog', 'screen-player');
     player.setAttribute('aria-labelledby', 'screen-player-title');
@@ -94,7 +95,7 @@ function showPlayer(item, type, source, trigger) {
       stopTracking = undefined;
       player.querySelector('[data-player-youtube]')?.disposeYouTube?.();
       player.replaceChildren();
-      updateContinue();
+      updateLibraryShelves();
       (lastTrigger?.isConnected ? lastTrigger : document.querySelector('[data-screen-library]'))?.focus();
     });
     document.body.append(player);
@@ -113,10 +114,11 @@ function showPlayer(item, type, source, trigger) {
   close.addEventListener('click', () => player.close());
   header.append(title, close);
   const embed = element('iframe', 'screen-player-frame');
-  const isVideo = type === 'videos';
+  const trailer = type === 'trailer';
+  const isVideo = type === 'videos' || trailer;
   const embedUrl = new URL(isVideo ? `${yt}/embed/${item.id}` : `${yt}/embed/videoseries?list=${item.id}`);
-  const resume = isVideo ? library.position(item) : 0;
-  if (isVideo) {
+  const resume = isVideo && !trailer ? library.position(item) : 0;
+  if (isVideo && !trailer) {
     embedUrl.searchParams.set('enablejsapi', '1');
     embedUrl.searchParams.set('origin', location.origin);
     if (resume > 0) embedUrl.searchParams.set('start', String(resume));
@@ -127,9 +129,9 @@ function showPlayer(item, type, source, trigger) {
   embed.allow = 'encrypted-media; picture-in-picture; fullscreen';
   embed.allowFullscreen = true;
   const actions = element('div', 'screen-player-actions');
-  actions.append(saveButton(item, type));
+  if (!trailer) actions.append(saveButton(item, type));
   const sourceLink = externalLink('Open on YouTube', source, 'screen-button screen-button--outline', 'youtube');
-  if (isVideo) {
+  if (isVideo && !trailer) {
     const likes = createYouTubeControl('video', item.id, sourceLink);
     likes.setAttribute('data-player-youtube', '');
     actions.append(likes);
@@ -140,13 +142,12 @@ function showPlayer(item, type, source, trigger) {
       actions.append(button);
     }
   } else actions.append(sourceLink);
-  if (navigator.clipboard?.writeText) {
+  if (!trailer && navigator.clipboard?.writeText) {
     const copy = iconButton('link', 'Copy link');
     const feedback = element('span', 'screen-action-status');
     feedback.setAttribute('role', 'status');
     copy.addEventListener('click', async () => {
-      const url = new URL('/', location.origin);
-      url.searchParams.set(isVideo ? 'watch' : 'playlist', item.id);
+      const url = new URL(isVideo ? titleUrl(item.id) : `/?playlist=${item.id}`, location.origin);
       try {
         await navigator.clipboard.writeText(url.href);
         feedback.textContent = 'Link copied';
@@ -161,32 +162,54 @@ function showPlayer(item, type, source, trigger) {
   player.replaceChildren(header, embed, actions);
   if (!player.open) player.showModal();
   else close.focus();
-  if (isVideo) stopTracking = trackPlayback(embed, item);
+  if (isVideo && !trailer) stopTracking = trackPlayback(embed, item);
 }
 
 function renderCard(item, type, headingTag) {
+  if (type === 'series') {
+    const show = publishedSeries(editorial, blocked, catalogue[0]?.videos).find(entry => entry.id === item.id);
+    if (show) {
+      const card = seriesCard(show);
+      card.append(saveButton(item, type));
+      return card;
+    }
+  }
   const video = type === 'videos';
   const source = youtubeUrl(item, type);
   const article = element('article', 'screen-tile');
   const canEmbed = item.embeddable !== false;
-  const cover = canEmbed ? element('button', 'screen-tile-cover') : externalLink('', source, 'screen-tile-cover');
-  if (canEmbed) {
+  const resume = item.position > 0;
+  const cover = video && !resume ? element('a', 'screen-tile-cover') :
+    canEmbed ? element('button', 'screen-tile-cover') : externalLink('', source, 'screen-tile-cover');
+  if (video && !resume) cover.href = titleUrl(item.id);
+  else if (canEmbed) {
     cover.type = 'button';
     cover.addEventListener('click', () => showPlayer(item, type, source, cover));
   }
-  const action = canEmbed ? (video ? 'Open player for' : 'Open playlist for') : 'Watch on YouTube:';
+  const action = video && !resume ? 'Details for' : canEmbed ? (video ? 'Resume' : 'Open playlist for') : 'Watch on YouTube:';
   cover.setAttribute('aria-label', `${action} ${item.title}`);
   const thumbnail = element('img', 'screen-thumbnail');
-  thumbnail.src = (video ? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg` : safeHttps(item.thumbnail)) || '/assets/images/screen-hero.webp';
+  const manualCover = video && localCover(heroConfig?.overrides?.[item.id]?.cover);
+  const fallbackCover = manualCover || '/assets/images/screen-hero.webp';
+  thumbnail.src = safeHttps(item.thumbnail) || (video ? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg` : fallbackCover);
   thumbnail.alt = '';
   thumbnail.width = 480;
   thumbnail.height = 270;
   thumbnail.loading = 'lazy';
   thumbnail.decoding = 'async';
-  thumbnail.addEventListener('error', () => { thumbnail.hidden = true; }, { once: true });
+  thumbnail.addEventListener('error', () => {
+    if (thumbnail.getAttribute('src') === fallbackCover) thumbnail.hidden = true;
+    else thumbnail.src = fallbackCover;
+  });
   const icon = element('span', 'screen-play-symbol');
   icon.setAttribute('aria-hidden', 'true');
   cover.append(thumbnail, icon);
+  if (item.rank) {
+    const rank = element('span', 'screen-tile-rank', String(item.rank));
+    rank.setAttribute('aria-hidden', 'true');
+    cover.append(rank);
+    cover.setAttribute('aria-label', `Rank ${item.rank}. ${action} ${item.title}`);
+  }
   const body = element('div', 'screen-tile-body');
   body.append(element(headingTag, '', item.title));
   const details = element('p', 'screen-tile-details');
@@ -222,24 +245,16 @@ function latestFirst(first, second) {
   return (Date.parse(second.published) || 0) - (Date.parse(first.published) || 0);
 }
 
-function mostWatched(videos) {
-  return videos.filter(item => Number.isFinite(item.views) && item.views > 0)
-    .sort((first, second) => second.views - first.views || latestFirst(first, second));
-}
-
 const slideCount = 5;
 const slideDelay = 6500;
 let slideTimer;
+let slideshowPaused = false;
 let heroConfig;
 
 async function loadCovers() {
   try {
-    const response = await fetch('/assets/data/covers.json', { signal: AbortSignal.timeout(6000) });
-    const data = response.ok ? await response.json() : {};
-    heroConfig = data && typeof data === 'object' ? data : (heroConfig ?? {});
-  } catch {
-    heroConfig = heroConfig ?? {};
-  }
+    heroConfig = await catalogueResource('/assets/data/covers.json');
+  } catch {}
   return heroConfig;
 }
 
@@ -275,36 +290,44 @@ function todayIst() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
-async function renderSeries() {
+function renderSeries(source) {
   const section = document.querySelector('[data-series-shelf]');
   if (!section) return;
-  let list = [];
-  try {
-    const response = await fetch('/assets/data/catalogue.json', { signal: AbortSignal.timeout(6000) });
-    list = response.ok ? ((await response.json()).series ?? []) : [];
-  } catch {}
-  list = list.filter(item => item?.published !== false && /^[a-z0-9-]+$/.test(item.id ?? '') && item.title && item.episodes?.length);
-  const signature = JSON.stringify(list.map(item => [item.id, item.title, item.cover, item.episodes.length]));
+  const list = publishedSeries(editorial, blocked, source?.videos);
   section.hidden = !list.length;
-  const results = section.querySelector('[data-series-results]');
-  if (results.dataset.signature === signature) return;
+  const results = section.querySelector('[data-screen-results]');
+  const signature = JSON.stringify(list);
+  if (results.dataset.signature === signature || results.contains(document.activeElement)) return;
   results.dataset.signature = signature;
-  results.replaceChildren(...list.map(item => {
-    const link = element('a', 'screen-tile screen-series-tile');
-    link.href = `/series/?s=${encodeURIComponent(item.id)}`;
-    const image = element('img');
-    const first = item.episodes.find(ep => videoId.test(ep.video));
-    image.src = localCover(item.cover) || (first ? `https://i.ytimg.com/vi/${first.video}/hqdefault.jpg` : '/assets/images/screen-hero.webp');
-    image.alt = '';
-    image.width = 480;
-    image.height = 270;
-    image.loading = 'lazy';
-    const copy = element('span');
-    copy.append(element('strong', '', item.title),
-      element('small', '', [item.genre, `${item.episodes.length} episode${item.episodes.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')));
-    link.append(image, copy);
-    return link;
-  }));
+  results.replaceChildren(...list.map(seriesCard));
+  shelfUpdates.get(section)?.();
+}
+
+function seriesCard(item) {
+  const article = element('article', 'screen-series-tile screen-tile');
+  const link = element('a', 'screen-series-link');
+  link.href = titleUrl(`series:${item.id}`);
+  const image = element('img');
+  const first = item.episodes[0].video;
+  image.src = localCover(item.cover) || localCover(heroConfig?.overrides?.[first]?.cover) || `https://i.ytimg.com/vi/${first}/hqdefault.jpg`;
+  image.addEventListener('error', () => { image.src = '/assets/images/screen-hero.webp'; }, { once: true });
+  image.alt = '';
+  image.width = 480;
+  image.height = 270;
+  image.loading = 'lazy';
+  const copy = element('span', 'screen-tile-body');
+  copy.append(element('strong', '', item.title),
+    element('small', '', [item.genre, `${item.episodes.length} episode${item.episodes.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')));
+  link.append(image, copy);
+  article.append(link);
+  return article;
+}
+
+export function setTitleContext(config, content, source) {
+  heroConfig = config;
+  editorial = content;
+  blocked = hiddenVideoIds(config, content);
+  catalogue = [source];
 }
 
 function applySiteSettings() {
@@ -353,7 +376,8 @@ function heroSlides(videos) {
   const buttonText = value => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 20) : 'Watch');
   const manual = config.mode === 'manual' && Array.isArray(config.slides)
     ? config.slides.filter(slide => slide && typeof slide.title === 'string' && slide.title.trim() && slide.enabled !== false
-      && !(slide.from && today < slide.from) && !(slide.to && today > slide.to)).slice(0, 12) : [];
+      && !(slide.from && today < slide.from) && !(slide.to && today > slide.to)
+      && !blocked.has(youtubeIdFrom(slide.link))).slice(0, 12) : [];
   if (manual.length) {
     return manual.map((slide, index) => {
       const link = typeof slide.link === 'string' ? slide.link.trim() : '';
@@ -363,7 +387,7 @@ function heroSlides(videos) {
     });
   }
   const overrides = config.overrides && typeof config.overrides === 'object' ? config.overrides : {};
-  return videos.filter(item => !overrides[item.id]?.hidden).slice(0, slideCount).map((item, index) => {
+  return videos.filter(item => !overrides[item.id]?.hidden && !blocked.has(youtubeIdFrom(overrides[item.id]?.link))).slice(0, slideCount).map((item, index) => {
     const own = overrides[item.id] ?? {};
     return { ...item, label: index === 0 ? 'Latest release' : 'Recent release', cover: localCover(own.cover),
       link: typeof own.link === 'string' ? own.link.trim() : '', button: buttonText(own.button), focus: own.focus };
@@ -372,13 +396,13 @@ function heroSlides(videos) {
 
 function watchSlide(item, trigger) {
   const target = youtubeIdFrom(item.link) || (videoId.test(item.id) && !item.link ? item.id : '');
-  if (target) {
+  if (target && !blocked.has(target)) {
     const video = target === item.id ? item : { id: target, title: item.title, channel: 'VARTA' };
     showPlayer(video, 'videos', youtubeUrl(video, 'videos'), trigger);
     return;
   }
   const external = safeHttps(item.link);
-  if (external) window.open(external, '_blank', 'noopener,noreferrer');
+  if (!target && external) window.open(external, '_blank', 'noopener,noreferrer');
 }
 
 function renderShowcase(channel) {
@@ -387,6 +411,7 @@ function renderShowcase(channel) {
   const content = showcase.querySelector('[data-showcase-content]');
   const controls = showcase.querySelector('[data-showcase-controls]');
   const slideLayer = showcase.querySelector('[data-showcase-slides]');
+  const canRotate = heroConfig?.autoplay !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const videos = (channel?.videos ?? []).filter(item => item.embeddable !== false && videoId.test(item.id) && item.title)
     .map(item => ({ ...item, channel: 'VARTA' })).sort(latestFirst);
   const features = heroSlides(videos);
@@ -471,15 +496,28 @@ function renderShowcase(channel) {
   }
   function restart() {
     clearInterval(slideTimer);
-    if (features.length < 2 || heroConfig?.autoplay === false || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (features.length < 2 || slideshowPaused || !canRotate || showcase.matches(':hover, :focus-within')) return;
     const seconds = Number(heroConfig?.interval);
     slideTimer = setInterval(advance, (Number.isFinite(seconds) && seconds >= 3 && seconds <= 30 ? seconds : slideDelay / 1000) * 1000);
   }
   showcase.onmouseenter = () => clearInterval(slideTimer);
   showcase.onmouseleave = restart;
   showcase.onfocusin = () => clearInterval(slideTimer);
-  showcase.onfocusout = restart;
+  showcase.onfocusout = () => requestAnimationFrame(restart);
   controls.replaceChildren(...buttons);
+  if (canRotate && features.length > 1) {
+    const pause = iconButton(slideshowPaused ? 'play' : 'pause', slideshowPaused ? 'Resume slideshow' : 'Pause slideshow');
+    pause.classList.add('screen-slideshow-toggle');
+    pause.addEventListener('click', () => {
+      slideshowPaused = !slideshowPaused;
+      const label = slideshowPaused ? 'Resume slideshow' : 'Pause slideshow';
+      pause.setAttribute('aria-label', label);
+      pause.title = label;
+      pause.replaceChildren(screenIcon(slideshowPaused ? 'play' : 'pause'));
+      restart();
+    });
+    controls.append(pause);
+  }
   controls.hidden = features.length < 2;
   content.hidden = false;
   intro.hidden = true;
@@ -490,7 +528,6 @@ function renderShowcase(channel) {
 function setupShelf(section) {
   const shelf = section.querySelector('[data-screen-results]');
   const label = section.querySelector('.screen-section-heading h2, .screen-section-heading h3');
-  const field = section.dataset.screenField;
   const controls = element('div', 'screen-shelf-controls');
   const previous = element('button', 'screen-icon-button screen-shelf-arrow', '←');
   const next = element('button', 'screen-icon-button screen-shelf-arrow', '→');
@@ -500,9 +537,10 @@ function setupShelf(section) {
   controls.hidden = true;
   for (const [button, direction, word] of [[previous, -1, 'previous'], [next, 1, 'more']]) {
     button.type = 'button';
-    button.setAttribute('aria-label', `Browse ${word} ${field}`);
+    button.setAttribute('aria-label', `Browse ${word} in ${label.textContent}`);
     button.setAttribute('aria-controls', shelf.id);
     button.addEventListener('click', () => {
+      if (button.getAttribute('aria-disabled') === 'true') return;
       const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
       shelf.scrollBy({ left: direction * Math.max(160, shelf.clientWidth * .8), behavior });
     });
@@ -513,15 +551,17 @@ function setupShelf(section) {
     const end = shelf.scrollWidth - shelf.clientWidth;
     controls.hidden = end <= 2;
     shelf.tabIndex = controls.hidden ? -1 : 0;
-    previous.disabled = shelf.scrollLeft <= 2;
-    next.disabled = shelf.scrollLeft >= end - 2;
+    previous.setAttribute('aria-disabled', String(shelf.scrollLeft <= 2));
+    next.setAttribute('aria-disabled', String(shelf.scrollLeft >= end - 2));
+    previous.setAttribute('aria-label', `Browse previous in ${label.textContent}`);
+    next.setAttribute('aria-label', `Browse more in ${label.textContent}`);
   }
   shelf.addEventListener('scroll', update, { passive: true });
   new ResizeObserver(update).observe(shelf);
   return update;
 }
 
-const shelfUpdates = new Map(sections.map(section => [section, setupShelf(section)]));
+const shelfUpdates = new Map([...document.querySelectorAll('[data-home-shelf]')].map(section => [section, setupShelf(section)]));
 
 function safeHttps(value) {
   try {
@@ -588,7 +628,7 @@ function setupSearch() {
         button.type = 'button';
         button.addEventListener('click', () => {
           dialog.close();
-          showPlayer(entry.item, entry.field, entry.url, toggle);
+          showPlayer(entry.item, entry.field, entry.url, trigger);
         });
       } else {
         button.href = entry.url;
@@ -601,18 +641,29 @@ function setupSearch() {
   }
 
   toggle.hidden = false;
-  toggle.addEventListener('click', () => {
+  let trigger = toggle;
+  function openSearch() {
     renderResults();
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     input.focus();
+  }
+  toggle.addEventListener('click', () => { trigger = toggle; openSearch(); });
+  document.querySelector('[data-mobile-search]')?.addEventListener('click', event => {
+    event.preventDefault();
+    trigger = event.currentTarget;
+    openSearch();
   });
+  if (new URLSearchParams(location.search).has('search')) {
+    trigger = matchMedia('(max-width: 680px)').matches ? document.querySelector('[data-mobile-search]') ?? toggle : toggle;
+    openSearch();
+  }
   input.addEventListener('input', renderResults);
   dialog.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
     dialog.close();
   });
-  dialog.addEventListener('close', () => { if (!player?.open) toggle.focus(); });
+  dialog.addEventListener('close', () => { if (!player?.open) trigger.focus(); });
   return channels => {
     unavailable = !channels;
     if (channels) {
@@ -626,19 +677,29 @@ function setupSearch() {
 const updateSearch = setupSearch();
 
 function vartaLibrary(entries) {
-  return entries.filter(item => !retiredChannels.has(item.channel?.toLowerCase()));
+  if (!heroConfig || !editorial) return [];
+  const series = new Set(publishedSeries(editorial, blocked, catalogue[0]?.videos).map(item => item.id));
+  return entries.filter(item => !retiredChannels.has(item.channel?.toLowerCase()) &&
+    (item.field === 'series' ? series.has(item.id) : !blocked.has(item.id)));
+
 }
 
-function updateContinue() {
-  const section = document.querySelector('[data-continue-shelf]');
-  if (!section || player?.open) return;
-  const items = section.querySelector('[data-continue-items]');
-  const history = vartaLibrary(library.history).slice(0, 8);
-  const signature = JSON.stringify(history);
-  if (items.dataset.signature === signature || items.contains(document.activeElement)) return;
-  items.replaceChildren(...history.map(item => renderCard(item, 'videos', 'h3')));
-  section.hidden = !history.length;
-  items.dataset.signature = signature;
+function updateLibraryShelves() {
+  if (player?.open) return;
+  for (const [selector, entries] of [['[data-continue-shelf]', library.history], ['[data-saved-shelf]', library.saved]]) {
+    const section = document.querySelector(selector);
+    if (!section) continue;
+    const items = section.querySelector('[data-screen-results]');
+    const content = vartaLibrary(entries).slice(0, 18);
+    const signature = JSON.stringify(content);
+    if (items.dataset.signature === signature || items.contains(document.activeElement)) continue;
+    items.replaceChildren(...content.map(item => renderCard(item, item.field, 'h3')));
+    const empty = section.querySelector('[data-library-shelf-empty]');
+    if (empty) empty.hidden = Boolean(content.length);
+    else section.hidden = !content.length;
+    items.dataset.signature = signature;
+    shelfUpdates.get(section)?.();
+  }
 }
 
 function setupLibrary() {
@@ -654,17 +715,18 @@ function setupLibrary() {
     empty.hidden = !!entries.length;
     list.replaceChildren(...entries.map(item => {
       const row = element('li', 'screen-library-item');
-      const isPlayback = item.embeddable !== false;
-      const url = youtubeUrl(item, item.field);
-      const title = isPlayback ? element('button', 'screen-search-result') : externalLink('', url, 'screen-search-result');
+      const isSeries = item.field === 'series';
+      const isPlayback = !isSeries && item.embeddable !== false;
+      const url = isSeries ? titleUrl(`series:${item.id}`) : youtubeUrl(item, item.field);
+      const title = isPlayback ? element('button', 'screen-search-result') : element('a', 'screen-search-result');
       if (isPlayback) {
         title.type = 'button';
         title.addEventListener('click', () => {
           dialog.close();
           showPlayer(item, item.field, url, toggle);
         });
-      }
-      const label = history ? `Resume at ${displayTime(item.position)}` : item.field === 'videos' ? 'Video' : 'Playlist';
+      } else title.href = url;
+      const label = history ? `Resume at ${displayTime(item.position)}` : isSeries ? 'Series' : item.field === 'videos' ? 'Video' : 'Playlist';
       title.append(element('span', '', item.title), element('small', '', label));
       const remove = element('button', 'screen-icon-button screen-dialog-close', '×');
       remove.type = 'button';
@@ -689,8 +751,8 @@ function setupLibrary() {
   toggle.addEventListener('click', () => { renderLibrary(); dialog.showModal(); });
   dialog.addEventListener('close', () => { if (!player?.open) toggle.focus(); });
   document.addEventListener('screen-library-change', event => {
-    if (event.detail === 'history') updateContinue();
-    else {
+    updateLibraryShelves();
+    if (event.detail !== 'history') {
       const saved = new Set(library.saved.map(item => `${item.field}:${item.id}`));
       for (const control of document.querySelectorAll('[data-save-key]')) {
         updateSaveButton(control, saved.has(control.dataset.saveKey));
@@ -718,9 +780,15 @@ for (const section of profileSections) {
   const fallback = subscription?.querySelector('a');
   if (fallback) subscription.replaceChildren(createYouTubeControl('channel', section.dataset.youtubeChannel, fallback));
 }
+const header = document.querySelector('.screen-header');
+if (header) {
+  const updateHeader = () => header.toggleAttribute('data-scrolled', window.scrollY > 20);
+  window.addEventListener('scroll', updateHeader, { passive: true });
+  updateHeader();
+}
 setupLibrary();
 setupViewer();
-updateContinue();
+updateLibraryShelves();
 
 function render(section, source) {
   const { screenField: field, screenOrder } = section.dataset;
@@ -735,13 +803,14 @@ function render(section, source) {
   }
   const status = section.querySelector('[data-screen-status]');
   const results = section.querySelector('[data-screen-results]');
+  results.removeAttribute('aria-busy');
   const unavailable = !source || source[field] === null || source[`${field}Delayed`];
-  const ranked = screenOrder === 'popular' ? mostWatched(items) : items;
+  const ranked = screenOrder === 'popular' ? watchRanks(items) : items;
   const content = ranked.slice(0, 18);
   if (screenOrder === 'popular') {
     section.hidden = !content.length;
     document.querySelector('[data-popular-nav]').hidden = section.hidden;
-  } else if (field === 'playlists') section.hidden = !unavailable && !content.length;
+  }
   const signature = JSON.stringify(content);
   if (results.dataset.signature !== signature && !results.contains(document.activeElement) && !player?.open) {
     const headingTag = section.querySelector('.screen-section-heading h2') ? 'h3' : 'h4';
@@ -749,12 +818,19 @@ function render(section, source) {
     results.dataset.signature = signature;
     shelfUpdates.get(section)();
   }
-  const message = unavailable
-    ? (content.length ? 'Updates delayed' : 'Feed temporarily unavailable')
-    : content.length ? '' : `No ${field} yet`;
+  const message = unavailable ? (content.length ? 'Updates delayed' : 'Feed temporarily unavailable')
+    : !content.length ? `No ${field} yet`
+    : screenOrder === 'popular' && !content[0].rank ? 'View counts are unavailable.' : '';
   section.toggleAttribute('data-media-empty', !unavailable && content.length === 0);
   if (status.textContent !== message) status.textContent = message;
   status.hidden = !message;
+  const retry = section.querySelector('[data-feed-retry]');
+  if (!unavailable && retry === document.activeElement) {
+    const heading = section.querySelector('h2');
+    heading.tabIndex = -1;
+    heading.focus();
+  }
+  retry.hidden = !unavailable;
 }
 
 async function refresh() {
@@ -762,34 +838,40 @@ async function refresh() {
   requestInProgress = true;
   lastRefresh = Date.now();
   try {
-    await loadCovers();
-    const response = await fetch('/api/uploads', { signal: AbortSignal.timeout(18000) });
-    if (!response.ok) throw new Error('Feed unavailable');
-    const { channels } = await response.json();
-    let source = channels.find(channel => channel.id === vartaId);
-    if (!source) throw new Error('VARTA feed unavailable');
+    const [config, content, feed] = await Promise.all([
+      loadCovers(),
+      catalogueResource('/assets/data/catalogue.json').catch(() => editorial),
+      vartaFeed().catch(() => null),
+    ]);
+    editorial = content;
     applySiteSettings();
-    renderSeries();
-    const hidden = new Set(Array.isArray(heroConfig?.hiddenVideos) ? heroConfig.hiddenVideos : []);
-    if (hidden.size && Array.isArray(source.videos)) source = { ...source, videos: source.videos.filter(item => !hidden.has(item.id)) };
+    if (!config || !content) throw new Error('Catalogue unavailable');
+    blocked = hiddenVideoIds(config, content);
+    const previous = catalogue[0];
+    const source = {
+      ...feed,
+      videos: browseVideos(feed?.videos ?? previous?.videos, config, content),
+      playlists: feed?.playlists ?? previous?.playlists ?? [],
+      videosDelayed: !feed || feed.videosDelayed || !Array.isArray(feed.videos),
+      playlistsDelayed: !feed || feed.playlistsDelayed || !Array.isArray(feed.playlists),
+    };
+    renderSeries(source);
     catalogue = [source];
+    updateLibraryShelves();
     renderShowcase(source);
-    updateSearch(catalogue);
+    updateSearch(source.videosDelayed && source.playlistsDelayed && !source.videos.length && !source.playlists.length ? null : catalogue);
     sections.forEach(section => render(section, source));
-    showSharedTitle(catalogue);
+    if (!source.videosDelayed || source.videos.length) showSharedTitle(catalogue);
   } catch {
     updateSearch(null);
-    for (const section of sections) {
-      const status = section.querySelector('[data-screen-status]');
-      status.textContent = 'Feed temporarily unavailable';
-      status.hidden = false;
-    }
+    sections.forEach(section => render(section, null));
   } finally {
     requestInProgress = false;
   }
 }
 
 if (sections.length) {
+  for (const retry of document.querySelectorAll('[data-feed-retry]')) retry.addEventListener('click', refresh);
   refresh();
   setInterval(() => { if (!document.hidden) refresh(); }, refreshDelay);
   document.addEventListener('visibilitychange', () => {

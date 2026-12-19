@@ -5,6 +5,7 @@
 .wrangler/
 api/
 workers/
+tests/
 node_modules/
 .assetsignore
 wrangler.jsonc

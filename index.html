@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#09090b">
   <title>VARTA by SQUARGRAPH™</title>
   <meta name="description" content="Watch VARTA by SQUARGRAPH™. Browse the latest VARTA films, popular videos, and playlists.">
@@ -22,10 +22,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=22">
-  <script type="module" src="/assets/js/screen.js?v=18"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=23">
+  <script type="module" src="/assets/js/screen.js?v=19"></script>
 </head>
-<body>
+<body class="screen-browse">
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="screen-announce" data-announce hidden><a data-announce-text></a></div>
   <header class="axis-header screen-header">
@@ -35,6 +35,7 @@
         </a>
       <nav class="screen-nav" aria-label="Primary">
         <a class="screen-nav-link" data-nav-section="latest" href="#latest">Videos</a>
+        <a class="screen-nav-link" href="#my-list">My List</a>
         <a class="screen-nav-link" href="#popular" data-popular-nav data-nav-section="popular" hidden>Popular</a>
       </nav>
       <div class="screen-header-actions">
@@ -77,38 +78,56 @@
           <a class="screen-button screen-button--outline screen-mark-button" data-social="facebook" href="https://www.facebook.com/watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Facebook" title="VARTA on Facebook"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#facebook"></use></svg></a>
         </div>
       </div>
-      <section class="screen-continue" data-continue-shelf aria-labelledby="screen-continue-title" hidden>
-        <h2 id="screen-continue-title">Continue watching</h2>
-        <div class="screen-shelf" data-continue-items tabindex="0" role="group" aria-labelledby="screen-continue-title"></div>
-      </section>
-    <section class="screen-media" id="series" aria-labelledby="series-title" data-series-shelf hidden>
-      <div class="screen-section-heading">
-        <h2 id="series-title">Series</h2>
-      </div>
-      <div class="screen-shelf" data-series-results tabindex="0" role="group" aria-labelledby="series-title"></div>
+    <section class="screen-media" id="continue" data-home-shelf data-continue-shelf aria-labelledby="screen-continue-title" hidden>
+      <div class="screen-section-heading"><h2 id="screen-continue-title">Continue Watching</h2></div>
+      <div class="screen-shelf" data-screen-results></div>
     </section>
-    <section class="screen-media" id="latest" aria-labelledby="latest-title" data-screen-channel="varta" data-screen-field="videos">
+    <section class="screen-media" id="latest" data-home-shelf aria-labelledby="latest-title" data-screen-channel="varta" data-screen-field="videos">
       <div class="screen-section-heading">
         <h2 id="latest-title">Latest</h2>
         <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/@watchvarta/videos" target="_blank" rel="noopener noreferrer" aria-label="View videos on YouTube" title="View videos on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
       </div>
       <p class="screen-status" data-screen-status role="status">Loading videos…</p>
+      <div class="screen-shelf" data-screen-results aria-busy="true">
+        <div class="screen-skeleton" aria-hidden="true"></div>
+        <div class="screen-skeleton" aria-hidden="true"></div>
+        <div class="screen-skeleton" aria-hidden="true"></div>
+      </div>
+      <button class="screen-button screen-button--outline screen-retry" data-feed-retry type="button" hidden>Try again</button>
+    </section>
+    <section class="screen-media" id="series" data-home-shelf aria-labelledby="series-title" data-series-shelf hidden>
+      <div class="screen-section-heading"><h2 id="series-title">Series</h2></div>
       <div class="screen-shelf" data-screen-results></div>
     </section>
-    <section class="screen-media" id="popular" aria-labelledby="popular-title" data-screen-channel="varta" data-screen-field="videos" data-screen-order="popular" hidden>
+    <section class="screen-media" id="popular" data-home-shelf aria-labelledby="popular-title" data-screen-channel="varta" data-screen-field="videos" data-screen-order="popular" hidden>
       <div class="screen-section-heading">
         <h2 id="popular-title">Most watched</h2>
         <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/@watchvarta/videos" target="_blank" rel="noopener noreferrer" aria-label="View videos on YouTube" title="View videos on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
       </div>
       <p class="screen-status" data-screen-status role="status">Loading videos…</p>
-      <div class="screen-shelf" data-screen-results></div>
+      <div class="screen-shelf" data-screen-results aria-busy="true">
+        <div class="screen-skeleton" aria-hidden="true"></div>
+        <div class="screen-skeleton" aria-hidden="true"></div>
+        <div class="screen-skeleton" aria-hidden="true"></div>
+      </div>
+      <button class="screen-button screen-button--outline screen-retry" data-feed-retry type="button" hidden>Try again</button>
     </section>
-    <section class="screen-media" id="playlists" aria-labelledby="playlists-title" data-screen-channel="varta" data-screen-field="playlists">
+    <section class="screen-media" id="playlists" data-home-shelf aria-labelledby="playlists-title" data-screen-channel="varta" data-screen-field="playlists">
       <div class="screen-section-heading">
         <h2 id="playlists-title">Playlists</h2>
         <a class="screen-source screen-shelf-source screen-mark-button" href="https://www.youtube.com/@watchvarta/playlists" target="_blank" rel="noopener noreferrer" aria-label="View playlists on YouTube" title="View playlists on YouTube"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#youtube"></use></svg></a>
       </div>
       <p class="screen-status" data-screen-status role="status">Loading playlists…</p>
+      <div class="screen-shelf" data-screen-results aria-busy="true">
+        <div class="screen-skeleton" aria-hidden="true"></div>
+        <div class="screen-skeleton" aria-hidden="true"></div>
+        <div class="screen-skeleton" aria-hidden="true"></div>
+      </div>
+      <button class="screen-button screen-button--outline screen-retry" data-feed-retry type="button" hidden>Try again</button>
+    </section>
+    <section class="screen-media" id="my-list" data-home-shelf data-saved-shelf aria-labelledby="screen-my-list-title">
+      <div class="screen-section-heading"><h2 id="screen-my-list-title" tabindex="-1">My List</h2></div>
+      <p class="screen-status" data-library-shelf-empty>Save titles to watch later.</p>
       <div class="screen-shelf" data-screen-results></div>
     </section>
     </div>
@@ -135,6 +154,12 @@
       </div>
     </div>
   </footer>
+  <nav class="screen-mobile-nav" aria-label="Mobile navigation">
+    <a href="/" aria-current="page"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#home"></use></svg>Home</a>
+    <a href="/?search=1" data-mobile-search><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#search"></use></svg>Search</a>
+    <a href="#my-list"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#bookmark"></use></svg>My List</a>
+    <button type="button" data-viewer-button><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#account"></use></svg><span data-account-label>Account</span></button>
+  </nav>
   <dialog class="screen-search-dialog" data-search-dialog aria-labelledby="screen-search-title">
     <div class="screen-dialog-heading">
       <h2 id="screen-search-title">Search VARTA</h2>

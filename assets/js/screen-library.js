@@ -1,11 +1,12 @@
 const storageKey = 'sqg-screen-library-v1';
 const videoId = /^[\w-]{11}$/;
 const playlistId = /^[\w-]{10,100}$/;
+const seriesId = /^[a-z0-9-]{1,80}$/;
 let state = { saved: [], history: [] };
 
 function isTitle(entry) {
-  if (!entry || typeof entry.title !== 'string') return false;
-  return (entry.field === 'videos' && videoId.test(entry.id)) || (entry.field === 'playlists' && playlistId.test(entry.id));
+  if (!entry || typeof entry.id !== 'string' || typeof entry.title !== 'string') return false;
+  return (entry.field === 'videos' && videoId.test(entry.id)) || (entry.field === 'playlists' && playlistId.test(entry.id)) || (entry.field === 'series' && seriesId.test(entry.id));
 }
 
 try {
@@ -61,7 +62,7 @@ export const library = {
       return;
     }
     const entry = { ...entryFor(item, 'videos'), position: Math.floor(current), duration: Math.floor(duration) };
-    if (state.history[0]?.id === entry.id && state.history[0]?.position === entry.position) return;
+    if (state.history.some(value => value.id === entry.id && value.position === entry.position && value.duration === entry.duration)) return;
     state.history = [entry, ...state.history.filter(value => value.id !== item.id)].slice(0, 24);
     save('history');
   },
@@ -102,9 +103,14 @@ export function trackPlayback(frame, item, onEnded) {
   let stopped = false;
   let finished = false;
   let hasPlayed = false;
+  let lastSaved = 0;
   function savePosition() {
     if (finished || !hasPlayed) return;
+    lastSaved = Date.now();
     try { library.progress(item, controller?.getCurrentTime?.(), controller?.getDuration?.()); } catch {}
+  }
+  function saveWhenHidden() {
+    if (document.hidden) savePosition();
   }
   loadIframeApi().then(YT => {
     if (stopped || !frame.isConnected) return;
@@ -119,18 +125,21 @@ export function trackPlayback(frame, item, onEnded) {
         } else if (event.data === 1) {
           finished = false;
           hasPlayed = true;
-          savePosition();
-          interval = setInterval(savePosition, 5000);
+          interval = setInterval(() => {
+            if (Date.now() - lastSaved >= 30_000) savePosition();
+          }, 30_000);
         } else if (event.data === 2) savePosition();
       },
     } });
   }).catch(() => {});
-  document.addEventListener('visibilitychange', savePosition);
+  document.addEventListener('visibilitychange', saveWhenHidden, { capture: true });
+  window.addEventListener('pagehide', savePosition, { capture: true });
   return () => {
     stopped = true;
     savePosition();
     clearInterval(interval);
-    document.removeEventListener('visibilitychange', savePosition);
+    document.removeEventListener('visibilitychange', saveWhenHidden, { capture: true });
+    window.removeEventListener('pagehide', savePosition, { capture: true });
     try { controller?.destroy(); } catch {}
   };
 }
