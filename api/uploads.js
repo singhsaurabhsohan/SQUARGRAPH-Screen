@@ -170,6 +170,14 @@ async function publicData(channel) {
   return { id: page.id, profile, playlists: page.playlists, videos: videos ?? (page.hasVideoTabs === false ? [] : null) };
 }
 
+function durationSeconds(value) {
+  const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(value ?? '');
+  if (!match) return undefined;
+  const [, hours = 0, minutes = 0, seconds = 0] = match;
+  const duration = Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+  return Number.isSafeInteger(duration) && duration > 0 ? duration : undefined;
+}
+
 async function apiData(channel, key) {
   async function query(resource, params) {
     const url = new URL(`https://www.googleapis.com/youtube/v3/${resource}`);
@@ -185,11 +193,14 @@ async function apiData(channel, key) {
     query('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: '50' }).then(async results => {
       const ids = (results.items ?? []).map(item => item.contentDetails?.videoId).filter(id => videoIdPattern.test(id ?? ''));
       if (!ids.length) return [];
-      const info = await query('videos', { part: 'snippet,statistics,status', id: ids.join(',') });
+      const info = await query('videos', { part: 'snippet,statistics,status,contentDetails', id: ids.join(',') });
       return (info.items ?? []).filter(item => item.status?.privacyStatus === 'public').map(item => ({
         id: item.id, title: item.snippet.title, description: item.snippet.description, published: item.snippet.publishedAt, thumbnail: imageUrl(item.snippet.thumbnails),
         views: item.statistics?.viewCount === undefined ? null : Number(item.statistics.viewCount),
         embeddable: item.status.embeddable,
+        embedVerified: item.status.embeddable === true,
+        duration: durationSeconds(item.contentDetails?.duration),
+        tags: Array.isArray(item.snippet.tags) ? item.snippet.tags.slice(0, 20) : undefined,
       }));
     }),
     query('playlists', { part: 'snippet,contentDetails', channelId: id, maxResults: String(maxItems) }).then(results =>

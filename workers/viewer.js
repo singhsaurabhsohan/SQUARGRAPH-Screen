@@ -9,6 +9,7 @@ const CODE_TTL = 10 * 60;
 const MAX_DATA_BYTES = 40_000;
 const videoId = /^[\w-]{11}$/;
 const playlistId = /^[\w-]{10,100}$/;
+const seriesId = /^[a-z0-9-]{1,80}$/;
 const emailPattern = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 const keyFor = env => `${env.ADMIN_SECRET}:viewer`;
@@ -21,9 +22,9 @@ async function viewerFrom(request, env) {
 }
 
 function cleanEntry(entry, history) {
-  if (!entry || typeof entry.title !== 'string') return null;
+  if (!entry || typeof entry.id !== 'string' || typeof entry.title !== 'string') return null;
   const field = entry.field;
-  const okId = (field === 'videos' && videoId.test(entry.id)) || (field === 'playlists' && !history && playlistId.test(entry.id));
+  const okId = (field === 'videos' && videoId.test(entry.id)) || (!history && ((field === 'playlists' && playlistId.test(entry.id)) || (field === 'series' && seriesId.test(entry.id))));
   if (!okId) return null;
   const out = { id: entry.id, field, title: entry.title.slice(0, 220), channel: String(entry.channel || '').slice(0, 100), embeddable: entry.embeddable !== false };
   if (history) {

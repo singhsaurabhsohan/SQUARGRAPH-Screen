@@ -1,8 +1,11 @@
-import { library } from './screen-library.js?v=1';
+import { library } from './screen-library.js?v=2';
 
 let account = null;
 let pushTimer;
 let syncing = false;
+let pendingWrite = false;
+let writeInFlight = false;
+let immediateWrite = false;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -23,9 +26,29 @@ async function api(path, options = {}) {
   return data;
 }
 
+function schedulePush() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(push, 3000);
+}
+
 async function push() {
-  if (!account) return;
-  try { await api('data', { method: 'PUT', body: { library: library.snapshot() } }); } catch {}
+  clearTimeout(pushTimer);
+  if (!account || !pendingWrite || writeInFlight) return;
+  pendingWrite = false;
+  writeInFlight = true;
+  try {
+    await api('data', { method: 'PUT', keepalive: true, body: { library: library.snapshot() } });
+  } catch {
+    // Retain the local library. Retry on the next change or when leaving the page.
+    pendingWrite = Boolean(account);
+    return;
+  } finally {
+    writeInFlight = false;
+  }
+  if (pendingWrite) {
+    if (immediateWrite) push();
+    else schedulePush();
+  }
 }
 
 async function pull() {
@@ -33,17 +56,19 @@ async function pull() {
   try {
     const { library: remote } = await api('data');
     library.merge(remote);
-    await push();
+    if (JSON.stringify(remote) !== JSON.stringify(library.snapshot())) {
+      pendingWrite = true;
+      await push();
+    }
   } catch {} finally { syncing = false; }
 }
 
 export async function setupViewer() {
-  const button = document.querySelector('[data-viewer-button]');
-  if (!button) return;
+  const buttons = [...document.querySelectorAll('[data-viewer-button]')];
+  if (!buttons.length) return;
   let info;
-  try { info = await api('session'); } catch { return; }
-  if (!info.available) return;
-  button.hidden = false;
+  try { info = await api('session'); } catch {}
+  let trigger;
 
   const dialog = el('dialog', 'screen-account');
   dialog.setAttribute('aria-labelledby', 'screen-account-title');
@@ -52,6 +77,7 @@ export async function setupViewer() {
   const status = el('p', 'screen-action-status');
   status.setAttribute('role', 'status');
   const close = () => dialog.close();
+  dialog.addEventListener('close', () => trigger?.focus());
   const title = text => { const h = el('h2', '', text); h.id = 'screen-account-title'; return h; };
   const closeButton = () => { const b = el('button', 'screen-icon-button screen-dialog-close', '×'); b.type = 'button'; b.setAttribute('aria-label', 'Close'); b.addEventListener('click', close); return b; };
   const say = text => { status.textContent = text; };
@@ -116,21 +142,37 @@ export async function setupViewer() {
   }
 
   function render() {
-    button.textContent = account ? 'Account' : 'Sign in';
-    button.setAttribute('aria-haspopup', 'dialog');
-    button.toggleAttribute('data-signed-in', Boolean(account));
+    for (const button of buttons) {
+      const label = button.querySelector('[data-account-label]') ?? button;
+      label.textContent = button.closest('.screen-mobile-nav') || account ? 'Account' : 'Sign in';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.toggleAttribute('data-signed-in', Boolean(account));
+      button.hidden = false;
+    }
   }
-  button.addEventListener('click', () => (account ? showAccount() : showSignIn()));
+  for (const button of buttons) button.addEventListener('click', () => {
+    trigger = button;
+    if (info?.available) {
+      if (account) showAccount();
+      else showSignIn();
+    } else {
+      dialog.replaceChildren(closeButton(), title('Your account'), el('p', '', 'Sign-in is temporarily unavailable. Try again shortly.'), status);
+      dialog.showModal();
+    }
+  });
   document.addEventListener('screen-library-change', event => {
     if (!account || syncing || event.detail === 'sync') return;
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(push, 3000);
+    pendingWrite = true;
+    if (!immediateWrite) schedulePush();
+  });
+  document.addEventListener('visibilitychange', () => {
+    immediateWrite = document.hidden;
+    if (immediateWrite) push();
   });
   window.addEventListener('pagehide', () => {
-    if (!account || !pushTimer) return;
-    clearTimeout(pushTimer);
-    fetch('/api/me/data', { method: 'PUT', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ library: library.snapshot() }) }).catch(() => {});
+    immediateWrite = true;
+    push();
   });
 
-  if (info.signedIn) { account = { email: info.email }; render(); pull(); } else render();
+  if (info?.signedIn) { account = { email: info.email }; render(); pull(); } else render();
 }

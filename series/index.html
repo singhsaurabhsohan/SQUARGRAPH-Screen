@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#09090b">
   <title>Series | VARTA by SQUARGRAPH™</title>
   <meta name="description" content="Watch VARTA series and episodes.">
@@ -13,19 +13,31 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=22">
-  <script type="module" src="/assets/js/series.js?v=1"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=23">
+  <script type="module" src="/assets/js/series.js?v=2"></script>
 </head>
-<body>
+<body class="screen-browse">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="axis-header screen-header">
     <div class="axis-shell screen-header-inner">
       <a class="varta-brand" href="/" aria-label="VARTA by SQUARGRAPH™ home">
           <span class="varta-wordmark"><img class="varta-wordmark-img" src="/assets/logo/varta-wordmark-480.webp" srcset="/assets/logo/varta-wordmark-480.webp 480w, /assets/logo/varta-wordmark-960.webp 960w" sizes="(max-width: 480px) 128px, 148px" alt="VARTA" width="480" height="98"><small>by <img class="varta-squargraph-logo" src="/logo-g-v2.webp" alt="" width="502" height="57"></small></span>
         </a>
+      <nav class="screen-nav" aria-label="Primary">
+        <a class="screen-nav-link" data-nav-section="latest" href="/#latest">Videos</a>
+        <a class="screen-nav-link" href="/#my-list">My List</a>
+      </nav>
+      <div class="screen-header-actions">
+        <button class="screen-icon-button screen-viewer-toggle" type="button" data-viewer-button hidden>Sign in</button>
+        <a class="screen-icon-button screen-search-toggle" href="/?search=1" aria-label="Search VARTA" title="Search VARTA"><span aria-hidden="true"></span></a>
+      </div>
     </div>
   </header>
   <main class="screen-main" id="main">
+    <div class="axis-shell series-empty" data-series-loading>
+      <h1>Loading series</h1>
+      <div class="screen-skeleton screen-title-placeholder" aria-hidden="true"></div>
+    </div>
     <section class="series-hero" data-series-hero hidden>
       <img class="series-hero-cover" data-series-cover alt="" width="1280" height="720">
       <div class="series-hero-copy axis-shell">
@@ -41,8 +53,13 @@
     </section>
     <div class="axis-shell series-body" data-series-body hidden>
       <section class="series-stage" data-series-stage hidden aria-label="Player"></section>
-      <div class="series-seasons" data-series-seasons role="tablist" aria-label="Seasons"></div>
+      <div class="series-seasons" data-series-seasons role="group" aria-label="Seasons"></div>
       <ol class="series-episodes" data-series-episodes></ol>
+    </div>
+    <div class="axis-shell series-empty" data-series-unavailable hidden>
+      <h1>Catalogue temporarily unavailable</h1>
+      <p>We couldn’t load this series. Try again shortly.</p>
+      <button class="screen-button screen-button--primary" type="button" data-series-retry>Try again</button>
     </div>
     <div class="axis-shell series-empty" data-series-empty hidden>
       <h1>Series not found</h1>
@@ -50,5 +67,11 @@
     </div>
   </main>
   <footer class="axis-footer screen-footer"><div class="axis-shell"><p>© 2026 SQUARGRAPH™ · <a href="/">VARTA</a> · <a href="/privacy/">Privacy</a></p></div></footer>
+  <nav class="screen-mobile-nav" aria-label="Mobile navigation">
+    <a href="/"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#home"></use></svg>Home</a>
+    <a href="/?search=1"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#search"></use></svg>Search</a>
+    <a href="/#my-list"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#bookmark"></use></svg>My List</a>
+    <button type="button" data-viewer-button><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#account"></use></svg><span data-account-label>Account</span></button>
+  </nav>
 </body>
 </html>

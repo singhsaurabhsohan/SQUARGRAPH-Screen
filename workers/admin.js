@@ -110,8 +110,8 @@ const toB64 = value => { let s = ''; encoder.encode(value).forEach(b => { s += S
 async function currentSha(env, path) {
   try { return (await gh(env, `contents/${path}?ref=${BRANCH}`)).sha; } catch (e) { if (e.status === 404) return undefined; throw e; }
 }
-async function commit(env, path, content, message) {
-  const sha = await currentSha(env, path);
+async function commit(env, path, content, message, previouslyReadSha) {
+  const sha = previouslyReadSha === undefined ? await currentSha(env, path) : previouslyReadSha;
   return gh(env, `contents/${path}`, { method: 'PUT', body: JSON.stringify({ message, content, branch: BRANCH, ...(sha ? { sha } : {}) }) });
 }
 
@@ -171,6 +171,23 @@ export function normaliseConfig(input) {
 }
 
 const slugify = value => text(value, 80).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+function catalogueMetadata(item) {
+  const year = Math.round(Number(item.year));
+  const duration = item.duration;
+  const trailer = typeof item.trailer === 'string' ? item.trailer.trim() : '';
+  if ((item.trailer != null && typeof item.trailer !== 'string') || (trailer && !videoId.test(trailer))) throw new Error('Trailer must be a YouTube video ID');
+  const tags = [...new Set((Array.isArray(item.tags) ? item.tags.slice(0, 20) : [])
+    .map(tag => text(tag, 40).toLowerCase()).filter(Boolean))];
+  return {
+    description: text(item.description, 400), genre: text(item.genre, 30),
+    year: year >= 1900 && year <= 2100 ? year : 0,
+    cover: cover(item.cover), published: item.published !== false,
+    ...(Number.isInteger(duration) && duration > 0 && duration <= 86400 ? { duration } : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(trailer ? { trailer } : {}),
+  };
+}
+
 export function normaliseCatalogue(input) {
   if (!input || typeof input !== 'object') throw new Error('Invalid catalogue');
   const used = new Set();
@@ -188,11 +205,18 @@ export function normaliseCatalogue(input) {
       const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || lo));
       return [{ video, title: text(ep.title, 120), season: clamp(ep.season, 1, 50), number: clamp(ep.number, 1, 999) }];
     });
-    const year = Math.round(Number(item.year));
-    return { id, title, description: text(item.description, 400), genre: text(item.genre, 30), year: year >= 1900 && year <= 2100 ? year : 0,
-      cover: cover(item.cover), published: item.published !== false, episodes };
+    return { id, title, ...catalogueMetadata(item), episodes };
   });
-  return { version: 1, series };
+  const titleIds = new Set();
+  const titles = (Array.isArray(input.titles) ? input.titles : []).slice(0, 250).map(item => {
+    const id = typeof item?.id === 'string' ? item.id.trim() : '';
+    const title = text(item?.title, 120);
+    if (!videoId.test(id) || !title) throw new Error('Every catalogue title needs a YouTube ID and title');
+    if (titleIds.has(id)) throw new Error('Duplicate catalogue title');
+    titleIds.add(id);
+    return { id, title, ...catalogueMetadata(item) };
+  });
+  return { version: 1, series, titles };
 }
 
 function isWebp(bytes) {
@@ -262,9 +286,20 @@ async function handleApi(request, env, route, url) {
       return json({ catalogue: normaliseCatalogue(stored) });
     }
     if (route === 'catalogue' && request.method === 'PUT') {
+      let input;
+      try { input = await request.json(); } catch { return fail('Invalid catalogue'); }
+      let previousSha;
+      if (input && typeof input === 'object' && !Object.hasOwn(input, 'titles')) {
+        const stored = await gh(env, `contents/${CATALOGUE_PATH}?ref=${BRANCH}`).catch(error => {
+          if (error.status !== 404) throw error;
+          return null;
+        });
+        previousSha = stored?.sha ?? null;
+        if (stored?.content) input.titles = JSON.parse(fromB64(stored.content)).titles;
+      }
       let catalogue;
-      try { catalogue = normaliseCatalogue(await request.json()); } catch (e) { return fail(e.message); }
-      await commit(env, CATALOGUE_PATH, toB64(JSON.stringify(catalogue, null, 2) + '\n'), 'Admin: update series catalogue');
+      try { catalogue = normaliseCatalogue(input); } catch (e) { return fail(e.message); }
+      await commit(env, CATALOGUE_PATH, toB64(JSON.stringify(catalogue, null, 2) + '\n'), 'Admin: update series catalogue', previousSha);
       return json({ ok: true, catalogue });
     }
     if (route === 'history' && request.method === 'GET') {

@@ -111,3 +111,31 @@ test('catalogue endpoint saves for a signed-in admin only', async () => {
   assert.equal(res.status, 200);
   assert.equal(JSON.parse(files.get('assets/data/catalogue.json')).series[0].id, 'show');
 });
+
+test('catalogue metadata survives an admin save, reload and older series-only clients', async () => {
+  const { cookie } = await signIn();
+  const metadata = { title: 'Film', id: 'abcdefghijk', genre: 'Drama', year: 2020, duration: 95,
+    tags: ['History', ' history ', 'Cold War'], trailer: 'zyxwvutsrqp', cover: '/assets/covers/film.webp' };
+  const input = { titles: [metadata], series: [{ ...metadata, id: 'show', episodes: [{ video: metadata.id }] }] };
+  const write = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: input });
+  assert.equal(write.status, 200);
+  const { catalogue } = await write.json();
+  assert.deepEqual(catalogue.titles[0].tags, ['history', 'cold war']);
+  assert.equal(catalogue.series[0].trailer, metadata.trailer);
+  assert.equal(catalogue.titles[0].duration, 95);
+  assert.deepEqual(JSON.parse(files.get('assets/data/catalogue.json')), catalogue);
+
+  const reload = await call('/api/admin/catalogue', { cookie });
+  assert.deepEqual((await reload.json()).catalogue, catalogue);
+  const seriesOnly = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: { series: catalogue.series } });
+  assert.deepEqual((await seriesOnly.json()).catalogue, catalogue);
+  for (const invalid of [
+    { titles: [{ ...metadata, trailer: 'https://www.youtube.com/watch?v=zyxwvutsrqp' }] },
+    { titles: [{ ...metadata, id: '../invalid' }] },
+    { series: [{ ...input.series[0], trailer: '<iframe>' }] },
+    { titles: [metadata, metadata] },
+  ]) {
+    assert.equal((await call('/api/admin/catalogue', { method: 'PUT', cookie, body: invalid })).status, 400);
+  }
+  assert.equal(normaliseCatalogue({ titles: [{ ...metadata, duration: -1 }] }).titles[0].duration, undefined);
+});

@@ -71,3 +71,11 @@ test('cleanLibrary caps and validates entries', () => {
   assert.equal(cleanLibrary({ saved: many }).saved.length, 60);
   assert.equal(cleanLibrary({ history: [{ id: 'abcdefghijk', field: 'videos', title: 't', position: 'x', duration: 5 }] }).history.length, 0);
 });
+
+test('My List accepts series but playback history still requires a video', () => {
+  const series = { id: 'first-series', field: 'series', title: 'First series' };
+  const invalid = { ...series, id: '../series' };
+  const library = cleanLibrary({ saved: [series, invalid], history: [{ ...series, position: 20, duration: 60 }] });
+  assert.deepEqual(library.saved.map(entry => entry.id), [series.id]);
+  assert.deepEqual(library.history, []);
+});

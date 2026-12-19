@@ -14,6 +14,7 @@
     "directory": ".",
     "binding": "ASSETS",
     "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page",
     "run_worker_first": ["/api/uploads", "/api/uploads/", "/api/youtube/*", "/api/admin/*", "/api/me/*"]
   }
 }
