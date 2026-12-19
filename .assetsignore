@@ -12,3 +12,5 @@ wrangler.jsonc
 vercel.json
 README.md
 CONTENT_UPDATE_GUIDE.md
+
+migrations/

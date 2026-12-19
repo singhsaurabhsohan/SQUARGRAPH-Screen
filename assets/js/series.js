@@ -1,6 +1,8 @@
-import { library, trackPlayback } from './screen-library.js?v=2';
-import { catalogueResource, hiddenVideoIds, publishedSeries, vartaFeed } from './screen-catalogue.js?v=1';
-import './screen.js?v=20';
+import { library, trackPlayback } from './screen-library.js?v=3';
+import { catalogueResource, hiddenVideoIds, publishedSeries, titleEntries, vartaFeed } from './screen-catalogue.js?v=2';
+import { viewerReady } from './screen.js?v=21';
+import { viewerState, visibleToProfile } from './screen-viewer-state.js';
+import { queueEpisode, shareAction, startAt } from './screen-playback.js';
 
 const $ = selector => document.querySelector(selector);
 const params = new URLSearchParams(location.search);
@@ -17,6 +19,7 @@ let episodes = [];
 let season = 1;
 let current = null;
 let stop;
+let cancelNext;
 const feed = new Map();
 let artwork = {};
 const fallbackArtwork = '/assets/images/screen-hero.webp';
@@ -52,6 +55,7 @@ function renderEpisodes() {
     if (info?.published) { const d = new Date(info.published); if (!Number.isNaN(d.valueOf())) bits.push(d.toLocaleDateString()); }
     if (Number.isFinite(info?.views)) bits.push(`${numbers.format(info.views)} views`);
     if (watchedAt(ep) > 0) bits.push('In progress');
+    else if (library.watched({ id: ep.video })) bits.push('Watched');
     if (bits.length) copy.append(el('small', '', bits.join(' · ')));
     button.append(image, copy);
     button.addEventListener('click', () => play(ep, true));
@@ -83,17 +87,19 @@ function nextOf(ep) {
   return episodes[index + 1] ?? null;
 }
 
-function play(ep, scroll) {
+function play(ep, scroll, time = null) {
+  if (!visibleToProfile(ep)) return;
+  cancelNext?.();
   stop?.();
   current = ep;
   season = ep.season;
   const stage = $('[data-series-stage]');
-  const start = watchedAt(ep);
+  const start = time ?? watchedAt(ep);
   const url = new URL(`https://www.youtube.com/embed/${ep.video}`);
   url.searchParams.set('enablejsapi', '1');
   url.searchParams.set('autoplay', '1');
   url.searchParams.set('origin', location.origin);
-  if (start > 0) url.searchParams.set('start', String(start));
+  if (time !== null || start > 0) url.searchParams.set('start', String(start));
   const frame = el('iframe', 'screen-player-frame');
   frame.src = url.href;
   frame.title = `YouTube player for ${ep.title}`;
@@ -110,10 +116,17 @@ function play(ep, scroll) {
     button.addEventListener('click', () => play(next, false));
     bar.append(button);
   }
+  const link = new URL('/series/', location.origin);
+  link.search = new URLSearchParams({ s: series.id, e: ep.video });
+  bar.append(shareAction(link, 'Share from current time', () => stop?.playhead(), ep.duration));
   stage.replaceChildren(frame, bar);
   stage.hidden = false;
-  stop = trackPlayback(frame, { id: ep.video, title: ep.title, channel: 'VARTA' }, () => { if (next) play(next, false); });
-  history.replaceState(null, '', `?s=${encodeURIComponent(series.id)}&e=${ep.video}`);
+  stop = trackPlayback(frame, { id: ep.video, title: ep.title, channel: 'VARTA' }, () => {
+    renderEpisodes();
+    if (next && viewerState.autoplay && !document.hidden) cancelNext = queueEpisode(stage, next, () => play(next, false));
+  });
+  if (time !== null) link.searchParams.set('t', String(time));
+  history.replaceState(null, '', link.href);
   renderSeasons();
   renderEpisodes();
   if (scroll) stage.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -132,8 +145,9 @@ function show(data) {
   const resume = episodes.find(ep => watchedAt(ep) > 0);
   const requested = episodes.find(ep => ep.video === params.get('e'));
   const target = requested ?? resume ?? first;
-  $('[data-series-play-label]').textContent = resume && target === resume ? `Resume ${label(resume)}` : 'Play';
-  $('[data-series-play]').addEventListener('click', () => target && play(target, true));
+  const time = startAt(params.get('t'), target?.duration);
+  $('[data-series-play-label]').textContent = time === null && resume && target === resume ? `Resume ${label(resume)}` : 'Play';
+  $('[data-series-play]').addEventListener('click', () => target && play(target, true, time));
   $('[data-series-share]').addEventListener('click', async () => {
     const status = $('[data-series-status]');
     const link = new URL(location.href);
@@ -145,7 +159,7 @@ function show(data) {
   season = target?.season ?? 1;
   renderSeasons();
   renderEpisodes();
-  if (requested) play(requested, false);
+  if (requested) play(requested, false, time);
 }
 
 async function start() {
@@ -156,6 +170,8 @@ async function start() {
       catalogueResource('/assets/data/covers.json'),
       vartaFeed().catch(() => null),
     ]);
+    await viewerReady;
+    const { entries } = titleEntries(source, config, catalogue);
     artwork = config.overrides ?? {};
     for (const video of source?.videos ?? []) feed.set(video.id, video);
     const found = publishedSeries(catalogue, hiddenVideoIds(config, catalogue), source?.videos).find(item => item.id === params.get('s'));
@@ -163,7 +179,17 @@ async function start() {
       $('[data-series-empty]').hidden = false;
       return;
     }
-    episodes = found.episodes.map(episode => ({ ...episode, title: episode.title || feed.get(episode.video)?.title || `Episode ${episode.number}` }));
+    const listed = found.episodes.map(episode => {
+      const entry = entries.get(episode.video);
+      return { ...episode, title: episode.title || entry?.title || `Episode ${episode.number}`, rating: entry?.rating, duration: entry?.duration };
+    });
+    episodes = listed.filter(visibleToProfile);
+    const requested = params.get('e');
+    if (!visibleToProfile(entries.get(`series:${found.id}`)) || !episodes.length ||
+        (viewerState.ageLimit && requested && listed.some(episode => episode.video === requested) && !episodes.some(episode => episode.video === requested))) {
+      $('[data-series-locked]').hidden = false;
+      return;
+    }
     show(found);
   } catch {
     $('[data-series-unavailable]').hidden = false;
@@ -177,3 +203,5 @@ $('[data-series-retry]').addEventListener('click', () => {
   start();
 });
 start();
+
+window.addEventListener('pagehide', () => cancelNext?.());

@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=24">
+  <link rel="stylesheet" href="/assets/css/screen.css?v=25">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -28,12 +28,17 @@
     <h1>VARTA Privacy</h1>
     <p>This notice covers VARTA by SQUARGRAPH™ at watch.squargraph.com. The optional Google connection appears as SQUARGRAPH™ Screen in Google’s consent flow. The <a href="https://squargraph.com/privacy-policy">SQUARGRAPH™ Privacy Policy</a> also applies.</p>
     <h2>Saved titles and viewing progress</h2>
-    <p>VARTA stores the videos, playlists, and series you save to My List, along with your video viewing progress, in your current browser. These preferences remain on this device. You can remove individual entries in My Screen or clear browser site data to delete the browser copy.</p>
+    <p>VARTA stores a guest My List, watched status and playback progress in this browser. Signed-in profile libraries sync through Cloudflare D1. Entries have update timestamps so changes sync across devices. A profile can keep up to 60 saved titles, 24 in-progress titles and 120 watched titles.</p>
+    <p>When you remove an entry, VARTA keeps a deletion record with the title ID, entry type and timestamp for up to 30 days to prevent older devices from restoring it. Each library is capped at 240 such records. Expired records are ignored and removed from storage on a later library save. Clear this site’s browser data to delete the guest library and its deletion records.</p>
     <h2>Recent searches</h2>
     <p>VARTA keeps up to eight recent searches in this browser for 30 days so you can repeat them. Search runs on this device. VARTA keeps recent searches separate from My List and viewing progress and never sends them to the account database. Expired searches are removed when you use Search again. Choose Clear recent searches in Search or clear the site's browser data to delete them sooner.</p>
-    <h2>Optional VARTA account</h2>
-    <p>You can create a VARTA account with your email address. We send a one-time sign-in code to that address through our email provider, Resend. There is no password. If you sign in, we store your email address, the dates of your first and latest sign-in, and a copy of your saved titles and viewing progress so they sync between your devices. We keep this data in Cloudflare D1 while your account exists. We use it only to run the account and the sync. We do not sell it, use it for advertising or share it with anyone else.</p>
-    <p>An account is optional. Without one, your saved titles and progress stay in your browser. You can sign out at any time, and you can delete your account and its stored data from the Account menu. Deleting the account does not remove titles saved in your browser. To ask about your data, write to <a href="mailto:squargraph@gmail.com">squargraph@gmail.com</a>.</p>
+    <h2>Optional VARTA account and profiles</h2>
+    <p>VARTA uses your email address to send sign-in and PIN reset codes through Resend. We keep your email address, first and latest sign-in dates, and account data in Cloudflare D1 while your account exists. We use this data to operate your account and sync its profiles.</p>
+    <p>The adult account holder manages the profiles. Use nicknames. VARTA does not collect a child’s age or contact details. Each profile can store a nickname, selected avatar, library, playback preference and age limit. When you set a PIN, VARTA stores a salted PBKDF2 hash and temporary attempt and lockout information. The adult account holder can reset the PIN using a code sent to the account email.</p>
+    <p>Parental controls are a soft guard in the selected VARTA profile. The age limit governs VARTA’s browsing and playback links. YouTube has separate controls, and signing out or clearing this browser’s site data lets someone browse as a guest.</p>
+    <p>Delete an extra profile to remove its nickname, settings, PIN hash and library. Delete the account to remove all its profiles, account data and VARTA ratings. Guest data in the browser can be cleared separately. For data requests, email <a href="mailto:squargraph@gmail.com">squargraph@gmail.com</a>.</p>
+    <h2>VARTA ratings</h2>
+    <p>VARTA stores your current thumbs-up or thumbs-down per title and counts it in the public total. Your individual vote stays private. Change it or select it again to remove it, or delete your account to remove all your votes. Totals may take about a minute to update.</p>
     <h2>YouTube playback and connection</h2>
     <p>Screen uses YouTube API Services and the YouTube player. By using Screen’s YouTube features, you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. Google handles your information according to its <a href="https://policies.google.com/privacy">Privacy Policy</a>.</p>
     <p>On desktop, pausing your pointer over an eligible title can load a short, muted preview from YouTube's privacy-enhanced player at youtube-nocookie.com. Loading a preview connects your browser to YouTube, which may receive your IP address and browser information. VARTA does not add preview activity to your viewing history.</p>

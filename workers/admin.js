@@ -1,3 +1,4 @@
+import { validAgeRating } from '../assets/js/screen-age.js';
 import { catalogueTeasers } from '../assets/js/screen-schedule.js';
 
 // Admin API for watch.squargraph.com. Sign-in is by a one-time code emailed to the single allowed address.
@@ -16,9 +17,12 @@ const videoId = /^[\w-]{11}$/;
 const localCover = /^\/assets\/covers\/[\w.-]+\.(?:webp|jpg|png)$/;
 const encoder = new TextEncoder();
 
-const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
-  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }
-});
+const json = (body, status = 200, init = {}) => {
+  const headers = new Headers(init);
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json; charset=utf-8');
+  if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'no-store');
+  return new Response(JSON.stringify(body), { status, headers });
+};
 const fail = (message, status = 400) => json({ error: message }, status);
 
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -178,6 +182,8 @@ function catalogueMetadata(item) {
   const duration = item.duration;
   const trailer = typeof item.trailer === 'string' ? item.trailer.trim() : '';
   if ((item.trailer != null && typeof item.trailer !== 'string') || (trailer && !videoId.test(trailer))) throw new Error('Trailer must be a YouTube video ID');
+  const rating = item.rating == null || item.rating === '' ? null : item.rating;
+  if (rating !== null && !validAgeRating(rating)) throw new Error('Invalid age rating');
   const tags = [...new Set((Array.isArray(item.tags) ? item.tags.slice(0, 20) : [])
     .map(tag => text(tag, 40).toLowerCase()).filter(Boolean))];
   return {
@@ -187,6 +193,7 @@ function catalogueMetadata(item) {
     ...(Number.isInteger(duration) && duration > 0 && duration <= 86400 ? { duration } : {}),
     ...(tags.length ? { tags } : {}),
     ...(trailer ? { trailer } : {}),
+    ...(rating ? { rating } : {}),
   };
 }
 
@@ -205,7 +212,9 @@ export function normaliseCatalogue(input) {
       if (!videoId.test(video) || seen.has(video)) return [];
       seen.add(video);
       const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || lo));
-      return [{ video, title: text(ep.title, 120), season: clamp(ep.season, 1, 50), number: clamp(ep.number, 1, 999) }];
+      const rating = ep.rating == null || ep.rating === '' ? null : ep.rating;
+      if (rating !== null && !validAgeRating(rating)) throw new Error('Invalid episode age rating');
+      return [{ video, title: text(ep.title, 120), ...(rating ? { rating } : {}), season: clamp(ep.season, 1, 50), number: clamp(ep.number, 1, 999) }];
     });
     return { id, title, ...catalogueMetadata(item), episodes };
   });
