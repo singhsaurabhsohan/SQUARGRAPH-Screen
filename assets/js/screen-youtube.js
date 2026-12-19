@@ -78,9 +78,10 @@ export function createYouTubeControl(kind, id, fallback) {
     const label = isChannel ? (active ? 'Subscribed' : 'Subscribe') : (active ? 'Liked' : 'Like');
     action.replaceChildren(screenIcon(isChannel ? (active ? 'check' : 'bell') : 'like'),
       document.createTextNode(stateUnavailable ? `Retry ${label.toLowerCase()}` : label));
-    if (!isChannel && !stateUnavailable) action.setAttribute('aria-pressed', String(active === true));
+    if (!stateUnavailable) action.setAttribute('aria-pressed', String(active === true));
     else action.removeAttribute('aria-pressed');
-    action.disabled = !stateUnavailable && (active === null || (isChannel && active === true));
+    action.title = !stateUnavailable && isChannel && active ? 'Click to unsubscribe' : '';
+    action.disabled = !stateUnavailable && active === null;
   }
   async function check() {
     if (!wrapper.isConnected) {
@@ -110,7 +111,7 @@ export function createYouTubeControl(kind, id, fallback) {
   }
   action.addEventListener('click', async () => {
     if (stateUnavailable) return check();
-    if (active === null || (isChannel && active)) return;
+    if (active === null) return;
     const token = ++generation;
     action.disabled = true;
     status.hidden = true;
@@ -120,7 +121,7 @@ export function createYouTubeControl(kind, id, fallback) {
       if (token !== generation) return;
       active = result.active;
       status.classList.add('screen-visually-hidden');
-      status.textContent = isChannel ? 'Subscribed on YouTube.' : active ? 'Liked on YouTube.' : 'Like removed on YouTube.';
+      status.textContent = isChannel ? (active ? 'Subscribed on YouTube.' : 'Unsubscribed on YouTube.') : active ? 'Liked on YouTube.' : 'Like removed on YouTube.';
     } catch {
       if (token !== generation) return;
       status.textContent = 'YouTube could not save the change. Please try again.';

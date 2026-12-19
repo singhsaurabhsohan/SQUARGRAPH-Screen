@@ -162,10 +162,15 @@ async function finish(request, url, env) {
   }
 }
 
-async function subscription(session, id) {
+async function subscriptionId(session, id) {
   const response = await yt(session, 'subscriptions', { part: 'id', mine: 'true', forChannelId: id, maxResults: '1' });
   if (!response.ok) return null;
-  return Boolean((await response.json()).items?.length);
+  return (await response.json()).items?.[0]?.id ?? '';
+}
+
+async function subscription(session, id) {
+  const found = await subscriptionId(session, id);
+  return found === null ? null : Boolean(found);
 }
 
 async function rating(session, id) {
@@ -185,9 +190,14 @@ async function update(request, session) {
   const { kind, id, liked } = payload ?? {};
   if (!validItem(kind, id)) return json({ error: 'Invalid title or channel' }, 400);
   if (kind === 'channel') {
-    const current = await subscription(session, id);
-    if (current === true) return json({ active: true });
-    if (current === null) return json({ error: 'YouTube could not check the subscription' }, 502);
+    const existing = await subscriptionId(session, id);
+    if (existing === null) return json({ error: 'YouTube could not check the subscription' }, 502);
+    if (liked === false) {
+      if (!existing) return json({ active: false });
+      const removed = await yt(session, 'subscriptions', { id: existing }, 'DELETE');
+      return removed.ok || removed.status === 404 ? json({ active: false }) : json({ error: 'YouTube could not remove the subscription' }, 502);
+    }
+    if (existing) return json({ active: true });
     const result = await yt(session, 'subscriptions', { part: 'snippet' }, 'POST', {
       snippet: { resourceId: { kind: 'youtube#channel', channelId: id } },
     });
