@@ -80,6 +80,7 @@ async function sendCode(env, code) {
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: env.MAIL_FROM || 'VARTA Admin <onboarding@resend.dev>',
+      reply_to: env.MAIL_REPLY_TO || 'squargraph@gmail.com',
       to: [adminEmail(env)],
       subject: `Your VARTA admin code: ${code}`,
       text: `Your sign-in code is ${code}\n\nIt works for 10 minutes. If you did not ask for it, ignore this email.\n\nVARTA by SQUARGRAPH™`
