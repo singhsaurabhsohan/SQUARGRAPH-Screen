@@ -4,6 +4,12 @@
   "compatibility_date": "2026-06-03",
   "keep_vars": true,
   "previews": {},
+  "triggers": {
+    "crons": ["30 18 * * *"]
+  },
+  "ratelimits": [
+    { "name": "ANALYTICS_FLOOD", "namespace_id": "42010", "simple": { "limit": 180, "period": 60 } }
+  ],
   "d1_databases": [
     { "binding": "VIEWERS", "database_name": "varta-viewers", "database_id": "ed039e1d-182f-47b5-be0b-a48451be09ae" }
   ],
@@ -15,6 +21,6 @@
     "binding": "ASSETS",
     "html_handling": "force-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/uploads", "/api/uploads/", "/api/youtube/*", "/api/admin/*", "/api/me/*"]
+    "run_worker_first": ["/api/uploads", "/api/uploads/", "/api/youtube/*", "/api/admin/*", "/api/me/*", "/api/analytics/playback"]
   }
 }

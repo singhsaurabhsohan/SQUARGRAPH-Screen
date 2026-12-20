@@ -66,10 +66,16 @@ button.ad-tile:hover { border-color: var(--accent); }
 .ad-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ad-btn { text-decoration: none; display: inline-flex; align-items: center; }
 
+#tab-overview { display: grid; gap: 14px; }
 .ad-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .ad-stat { padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: #0f0f13; }
 .ad-stat b { display: block; font-size: 24px; letter-spacing: -.02em; }
 .ad-stat span { color: var(--muted); font-size: 13px; }
+.ad-analytics-header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.ad-analytics-period { display: grid; gap: 6px; width: min(100%, 165px); }
+.ad-analytics-titles { display: grid; gap: 6px; margin: 0; padding-inline-start: 28px; }
+.ad-analytics-titles li { overflow-wrap: anywhere; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.ad-analytics-titles span { display: block; color: var(--muted); font-size: 13px; }
 .ad-list { display: grid; gap: 8px; }
 .ad-list div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .ad-list span { color: var(--muted); white-space: nowrap; }

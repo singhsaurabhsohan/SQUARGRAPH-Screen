@@ -1,12 +1,14 @@
 import { handleYouTube } from './youtube.js';
 import { handleAdmin } from './admin.js';
 import { handleViewer } from './viewer.js';
-
-const uploadFeed = 'https://squargraph-screen.vercel.app/api/uploads';
+import { analyticsCron, collectAnalytics, purgeAnalytics } from './analytics.js';
+import { uploadFeed } from './analytics-catalogue.js';
 
 export default {
   async fetch(request, env, ctx) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
+    if (pathname === '/api/analytics/playback') return collectAnalytics(request, env, url);
     if (pathname.startsWith('/api/youtube/')) return handleYouTube(request, env);
     if (pathname.startsWith('/api/admin/')) return handleAdmin(request, env, ctx);
     if (pathname.startsWith('/api/me/')) return handleViewer(request, env);
@@ -19,5 +21,8 @@ export default {
     }
 
     return Response.redirect(uploadFeed, 307);
+  },
+  async scheduled(controller, env) {
+    if (controller.cron === analyticsCron) await purgeAnalytics(env.VIEWERS, controller.scheduledTime);
   },
 };

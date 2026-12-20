@@ -56,3 +56,12 @@ Admin code requests return a generic result. Once the migration is applied, each
 The Owner can find an account by its exact email, export its data directly to the browser, or delete one account after typing the full email. The Owner's export contains viewer account, library, profile, and rating data and omits PIN hashes, codes, and session data. The delete and its audit event commit in the same D1 transaction.
 
 Audit records retain masked emails, purpose-keyed HMAC identifiers, timestamps, actions, and outcomes. Ordinary entries expire after 90 days. Viewer export and deletion entries expire after 12 months. Expired entries are hidden from the audit screen and purged in batches when new activity is recorded.
+
+### Phase 4 PR 2 release order
+
+1. Apply `migrations/0003_analytics_daily.sql` manually to `varta-viewers` before merging. Run `wrangler d1 execute varta-viewers --remote --file migrations/0003_analytics_daily.sql`. The SQL is additive and can be applied more than once. Existing playback and admin tools work before this migration.
+2. In the Owner's Overview, select 7, 30, or 90 days (including today, IST) and use **Download CSV** for the same date range. The views and watch time are approximate VARTA playback totals. A view counts after five seconds of measured foreground playback. New registered accounts counts current accounts created in the selected period. YouTube feed totals are displayed separately.
+3. The Worker adds a daily Cron Trigger at `30 18 * * *` UTC (midnight IST). The scheduled handler deletes totals outside the 90-day window and write budgets from previous days.
+4. To roll back, revert the collector and Overview changes, retain the additive schema, and keep the scheduled cleanup handler and cron active until the last analytics rows expire. Remove the cron and the analytics rate-limit binding when the retention period is complete.
+
+Analytics uses the existing free services. The ingestion limit is 6,500 accepted batches per IST day across the site, or up to 19,500 D1 row writes. Each title gets at most 750 batches per day so one title cannot consume the shared budget. The collector discards excess updates without retrying. The Worker also limits requests in memory per visitor and title, and applies a coarse location-level ceiling when the rate-limit binding is available. Playback continues during quota or feed outages.

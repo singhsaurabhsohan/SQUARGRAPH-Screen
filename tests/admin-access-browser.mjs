@@ -15,6 +15,9 @@ async function pageFor(role, adminToolsReady = true) {
   } }));
   await page.route('**/api/admin/session', route => route.fulfill({ json: { ready: true, signedIn: true, role, adminToolsReady } }));
   await page.route('**/api/admin/config', route => route.fulfill({ json: { config: { mode: 'auto' } } }));
+  await page.route('**/api/admin/analytics?*', route => route.fulfill({
+    status: 503, json: { error: 'Apply migration 0003 to enable VARTA analytics.' },
+  }));
   await page.route('**/api/admin/catalogue', route => route.fulfill({ json: { catalogue: { series: [
     { id: 'fixture', title: 'VARTA test series', episodes: [{ video: video.id, title: video.title, season: 1, number: 1 }] },
   ] } } }));

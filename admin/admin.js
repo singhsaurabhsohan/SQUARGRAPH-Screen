@@ -1,4 +1,5 @@
 import { setupAdminTools } from './admin-tools.js?v=1';
+import { setupAdminAnalytics } from './admin-analytics.js';
 import { ageRatings } from '/assets/js/screen-age.js';
 const $ = id => document.getElementById(id);
 const videoIdPattern = /^[\w-]{11}$/;
@@ -381,6 +382,7 @@ async function save() {
 const ownerTabs = new Set(['editors', 'viewers', 'audit']);
 const tabs = [...document.querySelectorAll('[data-tab]')];
 const adminTools = setupAdminTools(api);
+const adminAnalytics = setupAdminAnalytics(api, el, say);
 for (const tab of tabs) {
   tab.id = `open-${tab.dataset.tab}`;
   tab.setAttribute('aria-controls', `tab-${tab.dataset.tab}`);
@@ -417,7 +419,7 @@ function renderOverview() {
   const stat = (value, name) => el('div', { class: 'ad-stat' }, el('b', {}, value), el('span', {}, name));
   $('stats').replaceChildren(
     stat(String(feed.length), 'Videos in the feed'),
-    stat(withViews.length ? numberFormat.format(total) : '—', 'Total views (feed)'),
+    stat(withViews.length ? numberFormat.format(total) : '—', 'YouTube views (feed)'),
     stat(latest?.published ? new Date(latest.published).toLocaleDateString() : '—', 'Latest upload'),
     stat(mode === 'auto' ? 'Automatic' : 'Manual', 'Hero mode'),
     stat(String(site.hidden.size), 'Hidden videos'),
@@ -426,6 +428,7 @@ function renderOverview() {
   const top = [...withViews].sort((a, b) => b.views - a.views).slice(0, 5);
   $('topVideos').replaceChildren(...(top.length ? top.map(v => el('div', {}, el('b', {}, v.title), el('span', {}, `${numberFormat.format(v.views)} views`)))
     : [el('p', { class: 'ad-msg' }, feed.length ? 'View counts are not available in the feed.' : 'The video feed is not available right now.')]));
+  if (adminRole === 'owner') adminAnalytics.load();
 }
 
 function renderVideos() {
@@ -449,6 +452,7 @@ function renderVideos() {
 
 function showLogin() {
   adminTools.clear();
+  adminAnalytics.clear();
   seriesList = null;
   adminRole = null;
   adminToolsReady = false;
@@ -461,6 +465,7 @@ function showLogin() {
 }
 async function showApp(info) {
   adminTools.clear();
+  adminAnalytics.clear();
   for (const input of document.querySelectorAll('[data-editor-disabled]')) {
     input.disabled = false;
     delete input.dataset.editorDisabled;

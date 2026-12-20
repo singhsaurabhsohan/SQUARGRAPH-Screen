@@ -1,4 +1,5 @@
 import { addLibraryEntry, cleanProfileLibrary, emptyProfileLibrary, entryKey, mergeProfileLibrary, removeLibraryEntry } from './screen-profile-library.js';
+import { playbackAnalytics } from './screen-analytics.js';
 
 const storageKey = 'sqg-screen-library-v1';
 let guest = emptyProfileLibrary();
@@ -113,13 +114,27 @@ export function trackPlayback(frame, item, onEnded) {
   let finished = false;
   let hasPlayed = false;
   let lastSaved = 0;
+  let playing = false;
+  const analytics = playbackAnalytics(item.id, () => ({
+    time: controller?.getCurrentTime?.(), rate: controller?.getPlaybackRate?.(),
+  }));
   function savePosition() {
     if (finished || !hasPlayed) return;
     lastSaved = Date.now();
     try { library.progress(item, controller?.getCurrentTime?.(), controller?.getDuration?.()); } catch {}
   }
   function saveWhenHidden() {
-    if (document.hidden) savePosition();
+    if (document.hidden) {
+      savePosition();
+      analytics?.stop();
+    } else if (playing) analytics?.start();
+  }
+  function onPageHide() {
+    savePosition();
+    analytics?.stop();
+  }
+  function onPageShow() {
+    if (playing) analytics?.start();
   }
   loadIframeApi().then(YT => {
     if (stopped || !frame.isConnected) return;
@@ -127,6 +142,9 @@ export function trackPlayback(frame, item, onEnded) {
       onStateChange(event) {
         if (stopped) return;
         clearInterval(interval);
+        playing = event.data === 1;
+        if (playing) analytics?.start();
+        else analytics?.stop();
         if (event.data === 0) {
           finished = true;
           library.markWatched(item);
@@ -142,13 +160,15 @@ export function trackPlayback(frame, item, onEnded) {
     } });
   }).catch(() => {});
   document.addEventListener('visibilitychange', saveWhenHidden, { capture: true });
-  window.addEventListener('pagehide', savePosition, { capture: true });
+  window.addEventListener('pagehide', onPageHide, { capture: true });
+  window.addEventListener('pageshow', onPageShow);
   function stop() {
     stopped = true;
-    savePosition();
+    onPageHide();
     clearInterval(interval);
     document.removeEventListener('visibilitychange', saveWhenHidden, { capture: true });
-    window.removeEventListener('pagehide', savePosition, { capture: true });
+    window.removeEventListener('pagehide', onPageHide, { capture: true });
+    window.removeEventListener('pageshow', onPageShow);
     try { controller?.destroy(); } catch {}
   }
   stop.playhead = () => {

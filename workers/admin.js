@@ -1,5 +1,6 @@
 import { adminAccess, auditedContent, authRateId, challengeId, countAdminAuth, normaliseEmail, pruneAdminAuth } from './admin-access.js';
 import { handleAdminTools, ownerTools } from './admin-tools.js';
+import { analyticsReport } from './analytics.js';
 import { validAgeRating } from '../assets/js/screen-age.js';
 import { catalogueTeasers } from '../assets/js/screen-schedule.js';
 
@@ -317,6 +318,7 @@ async function handleApi(request, env, route, url, ctx) {
   if (active.role === 'editor' && (request.method !== 'GET' || !editorReads.has(route))) {
     return fail('Editors have read-only access to content.', 403);
   }
+  if (route === 'analytics' || route === 'analytics.csv') return analyticsReport(request, env, url, route.endsWith('.csv'));
   if (ownerTools.has(route)) return handleAdminTools(request, env, active, route, url);
   if (!env.GITHUB_TOKEN) return fail('GitHub access is not set up yet', 503);
 

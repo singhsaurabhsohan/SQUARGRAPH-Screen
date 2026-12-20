@@ -1,8 +1,8 @@
 import { visibleToProfile, viewerState } from './screen-viewer-state.js';
 import { startAt } from './screen-playback.js';
 import { showRatings } from './screen-ratings.js';
-import { library } from './screen-library.js?v=3';
-import { element, saveButton, setTitleContext, showPlayer, viewerReady, youtubeUrl } from './screen.js?v=21';
+import { library } from './screen-library.js?v=4';
+import { element, saveButton, setTitleContext, showPlayer, viewerReady, youtubeUrl } from './screen.js?v=22';
 import { catalogueResource, relatedTitles, titleEntries, titleUrl, vartaFeed, videoId } from './screen-catalogue.js?v=2';
 import { screenIcon } from './screen-icons.js';
 import { createYouTubeControl } from './screen-youtube.js?v=5';
