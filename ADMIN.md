@@ -51,7 +51,7 @@ Use owner-assigned India age ratings in the Series editor. A series rating appli
 2. The configured `ADMIN_EMAIL` keeps access to the existing dashboard before the migration. The dashboard shows a setup message until the new tools are available. As Owner, add or revoke up to 10 Editors. Editors request their own email codes and have read-only access to content. The Owner remains controlled by `ADMIN_EMAIL`.
 3. To roll back, revert the application PR and retain the additive tables. The previous dashboard uses Owner-only sign-in.
 
-Admin code requests return a generic result. Once the migration is applied, the Worker limits requests and code checks for everyone and budgets up to 10 admin emails per UTC day on the existing Resend account.
+Admin code requests return a generic result. Once the migration is applied, each address has a limit of 30 requests per UTC minute and 10 deliveries per UTC hour, subject to Resend's existing account limits. After 300 requests in a UTC minute, the Worker stops recording counters for unlisted addresses for the rest of the minute. The Owner and Editors still use their own budgets. Each valid sign-in challenge allows up to 10 code checks before it expires.
 
 The Owner can find an account by its exact email, export its data directly to the browser, or delete one account after typing the full email. The Owner's export contains viewer account, library, profile, and rating data and omits PIN hashes, codes, and session data. The delete and its audit event commit in the same D1 transaction.
 

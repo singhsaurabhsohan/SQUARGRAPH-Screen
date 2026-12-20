@@ -24,6 +24,7 @@ async function identifier(env, purpose, value) {
 
 export const editorId = (env, email) => identifier(env, 'editor', email);
 export const challengeId = (env, email, grant = '') => identifier(env, 'challenge', `${email}:${grant}`);
+export const authRateId = (env, value) => identifier(env, 'rate-limit', value);
 
 export async function adminAccess(env, email = '') {
   const owner = Boolean(email) && email === normaliseEmail(env.ADMIN_EMAIL);
@@ -37,12 +38,17 @@ export async function adminAccess(env, email = '') {
   return { role: editor ? 'editor' : null, ready, grant: editor?.grant_id };
 }
 
-export async function allowAdminAuth(env, scope, window, cap) {
+export async function countAdminAuth(env, scope, expiresAt, cap) {
   const row = await env.VIEWERS.prepare(`INSERT INTO admin_auth_limits (scope, window, attempts) VALUES (?, ?, 1)
     ON CONFLICT(scope) DO UPDATE SET window = excluded.window,
       attempts = CASE WHEN window = excluded.window THEN attempts + 1 ELSE 1 END
-    WHERE window <> excluded.window OR attempts < ? RETURNING attempts`).bind(scope, window, cap).first();
-  return Boolean(row);
+    WHERE window < excluded.window OR (window = excluded.window AND attempts < ?)
+    RETURNING attempts`).bind(scope, expiresAt, cap).first();
+  return row?.attempts ?? 0;
+}
+
+export async function pruneAdminAuth(env, now) {
+  await env.VIEWERS.prepare('DELETE FROM admin_auth_limits WHERE window <= ?').bind(now).run();
 }
 
 export function auditExpiry(action, now) {

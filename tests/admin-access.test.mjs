@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../workers/screen.js';
-import { auditExpiry, editorId } from '../workers/admin-access.js';
+import { auditExpiry, authRateId, editorId } from '../workers/admin-access.js';
 
 const owner = 'owner@example.test';
 const editor = 'editor@example.test';
@@ -164,6 +164,82 @@ test('known and unknown addresses get the same challenge shape and throttle, inc
   const failed = await attempt(owner);
   assert.equal(failed.status, 200);
   assert.equal(Object.keys(await failed.json()).join(), 'challenge');
+});
+
+test('one address can exhaust its request and hourly delivery limits while the Owner signs in', async t => {
+  let now = Date.parse('2026-12-20T10:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  const f = fixture(t);
+  const ownerCookie = await f.signIn(owner);
+  assert.equal((await f.post('editors', { email: editor }, ownerCookie)).status, 201);
+  const attempt = email => f.post('request-code', { email });
+  const requestCount = emailHash => f.db.prepare('SELECT attempts FROM admin_auth_limits WHERE scope = ?')
+    .get(`request:${emailHash}`)?.attempts;
+
+  for (let i = 0; i < 31; i++) {
+    const response = await attempt(i % 2 ? editor : editor.toUpperCase());
+    assert.equal(response.status, 200);
+    assert.deepEqual(Object.keys(await response.json()), ['challenge']);
+  }
+  assert.equal(requestCount(await authRateId(f.env, `email:${editor}`)), 30);
+  const editorEmails = () => f.mail.filter(message => message.to[0] === editor).length;
+  assert.equal(editorEmails(), 10);
+  await f.signIn(owner);
+
+  now += 59 * 60_000;
+  assert.equal((await attempt(editor)).status, 200);
+  assert.equal(editorEmails(), 10);
+  now += 60_000;
+  assert.equal((await attempt(editor)).status, 200);
+  assert.equal(editorEmails(), 11);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS count FROM admin_auth_limits WHERE window <= ?')
+    .get(now / 1000).count, 0);
+});
+
+test('an address flood reaches the global ceiling without consuming the Owner request or verification budgets', async t => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-20T10:01:00Z'));
+  const f = fixture(t);
+  for (let i = 0; i < 325; i++) {
+    const email = `outsider-${i}@example.test`;
+    const response = await f.post('request-code', { email });
+    assert.equal(response.status, 200);
+    const { challenge } = await response.json();
+    assert.equal((await f.post('verify', { email, challenge, code: '00000000' })).status, 401);
+  }
+  const counters = f.db.prepare('SELECT scope, attempts FROM admin_auth_limits').all();
+  assert.equal(counters.find(row => row.scope === 'request:global').attempts, 300);
+  assert.equal(counters.filter(row => row.scope.startsWith('request:') && row.scope !== 'request:global').length, 300);
+  assert.equal(counters.filter(row => row.scope.startsWith('verify:')).length, 0);
+  assert.equal(f.mail.length, 0);
+  const cookie = await f.signIn(owner);
+  assert.equal((await (await f.call('session', { cookie })).json()).role, 'owner');
+  assert.deepEqual(f.mail.map(message => message.to[0]), [owner]);
+});
+
+test('code checks are capped per signed challenge and strangers cannot consume an Owner challenge using another address', async t => {
+  let now = Date.parse('2026-12-20T10:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  const f = fixture(t);
+  const ownerCookie = await f.signIn(owner);
+  assert.equal((await f.post('editors', { email: editor }, ownerCookie)).status, 201);
+  const request = async email => {
+    const response = await f.post('request-code', { email });
+    const { challenge } = await response.json();
+    const code = f.mail.at(-1).subject.match(/\d{8}/)[0];
+    return { email, challenge, code };
+  };
+  const ownerRequest = await request(owner);
+  const editorRequest = await request(editor);
+  const wrongCode = editorRequest.code === '00000000' ? '11111111' : '00000000';
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await f.post('verify', { ...editorRequest, code: wrongCode })).status, 401);
+    assert.equal((await f.post('verify', { ...ownerRequest, email: editor })).status, 401);
+    assert.equal((await f.post('verify', { email: owner, challenge: 'invalid', code: wrongCode })).status, 401);
+  }
+  now += 60_000;
+  assert.equal((await f.post('verify', editorRequest)).status, 429);
+  assert.equal((await f.post('verify', ownerRequest)).status, 200);
+  await f.signIn(editor);
 });
 
 test('viewer pages return at most 25 masked accounts and exact lookup returns only its match', async t => {

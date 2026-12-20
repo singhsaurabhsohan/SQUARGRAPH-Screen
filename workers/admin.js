@@ -1,4 +1,4 @@
-import { adminAccess, allowAdminAuth, auditedContent, challengeId, normaliseEmail } from './admin-access.js';
+import { adminAccess, auditedContent, authRateId, challengeId, countAdminAuth, normaliseEmail, pruneAdminAuth } from './admin-access.js';
 import { handleAdminTools, ownerTools } from './admin-tools.js';
 import { validAgeRating } from '../assets/js/screen-age.js';
 import { catalogueTeasers } from '../assets/js/screen-schedule.js';
@@ -12,6 +12,10 @@ const BRANCH = 'main';
 const CONFIG_PATH = 'assets/data/covers.json';
 const CATALOGUE_PATH = 'assets/data/catalogue.json';
 const CODE_TTL = 10 * 60;
+const REQUESTS_PER_ADDRESS = 30;
+const FLOOD_REQUESTS_PER_MINUTE = 300;
+const DELIVERIES_PER_ADDRESS = 10;
+const CHECKS_PER_CHALLENGE = 10;
 const SESSION_TTL = 12 * 60 * 60;
 const COOKIE = '__Host-varta_admin';
 const MAX_COVER_BYTES = 1_500_000;
@@ -252,19 +256,27 @@ async function handleApi(request, env, route, url, ctx) {
   const now = Math.floor(Date.now() / 1000);
   if (route === 'request-code' && request.method === 'POST') {
     if (!secretReady(env) || !env.RESEND_API_KEY) return fail('Admin sign-in is not set up yet', 503);
-    if (await limited(request, env, 'code')) return fail('Too many attempts. Wait a minute.', 429);
     const body = await request.json().catch(() => ({}));
     const email = normaliseEmail(body?.email);
+    const emailHash = await authRateId(env, `email:${email}`);
+    if (await limited(request, env, `code:${emailHash}`)) return fail('Too many attempts. Wait a minute.', 429);
     const access = await adminAccess(env, email);
-    if (access.ready && !await allowAdminAuth(env, 'code', Math.floor(now / 60), 30)) {
-      return fail('Too many attempts. Wait a minute.', 429);
-    }
     const challenge = await sign(env.ADMIN_SECRET, {
       s: 'admin-code', a: await challengeId(env, email, access.grant), x: now + CODE_TTL, n: b64url(crypto.getRandomValues(new Uint8Array(12))),
     });
+    if (access.ready) {
+      const minuteEnd = now - now % 60 + 60;
+      const floodCount = await countAdminAuth(env, 'request:global', minuteEnd, FLOOD_REQUESTS_PER_MINUTE);
+      if (floodCount === 1) await pruneAdminAuth(env, now);
+      // Bound new counter rows during a flood and preserve the generic response.
+      // The Owner and listed Editors still use their own address budgets.
+      if (!floodCount && !access.role) return json({ challenge });
+      if (!await countAdminAuth(env, `request:${emailHash}`, minuteEnd, REQUESTS_PER_ADDRESS)) return json({ challenge });
+    }
     if (access.role) {
       async function deliver() {
-        if (!access.ready || await allowAdminAuth(env, 'delivery', Math.floor(now / 86400), 10)) {
+        const hourEnd = now - now % 3600 + 3600;
+        if (!access.ready || await countAdminAuth(env, `delivery:${emailHash}`, hourEnd, DELIVERIES_PER_ADDRESS)) {
           await sendCode(env, email, await codeFor(env.ADMIN_SECRET, challenge));
         }
       }
@@ -276,20 +288,22 @@ async function handleApi(request, env, route, url, ctx) {
   }
   if (route === 'verify' && request.method === 'POST') {
     if (!secretReady(env)) return fail('Admin sign-in is not set up yet', 503);
-    if (await limited(request, env, 'verify')) return fail('Too many attempts. Wait a minute.', 429);
     const body = await request.json().catch(() => ({}));
     const email = normaliseEmail(body?.email ?? adminEmail(env));
-    const access = await adminAccess(env, email);
-    if (access.ready && !await allowAdminAuth(env, 'verify', Math.floor(now / 60), 60)) {
-      return fail('Too many attempts. Wait a minute.', 429);
-    }
     const payload = await open(env.ADMIN_SECRET, body?.challenge);
-    const entered = text(body?.code, 12).replace(/\s/g, '');
-    const matches = payload?.s === 'admin-code' ? same(payload.a ?? '', await challengeId(env, email, access.grant)) :
-      access.role === 'owner' && payload?.s === undefined && payload?.e === email;
-    if (!access.role || !matches || !same(await codeFor(env.ADMIN_SECRET, body.challenge), entered)) {
-      return fail('That code is wrong or has expired.', 401);
+    const incorrect = () => fail('That code is wrong or has expired.', 401);
+    if (!payload) return incorrect();
+    const access = await adminAccess(env, email);
+    const matches = payload.s === 'admin-code' ? same(payload.a ?? '', await challengeId(env, email, access.grant)) :
+      access.role === 'owner' && payload.s === undefined && payload.e === email;
+    if (!access.role || !matches) return incorrect();
+    const checkHash = await authRateId(env, `challenge:${body.challenge}`);
+    if (await limited(request, env, `verify:${checkHash}`) ||
+        (access.ready && !await countAdminAuth(env, `verify:${checkHash}`, payload.x, CHECKS_PER_CHALLENGE))) {
+      return fail('Too many attempts. Request a new code.', 429);
     }
+    const entered = text(body?.code, 12).replace(/\s/g, '');
+    if (!same(await codeFor(env.ADMIN_SECRET, body.challenge), entered)) return incorrect();
     const token = await sign(env.ADMIN_SECRET, { s: 'admin', e: email, g: access.grant, x: now + SESSION_TTL });
     return json({ ok: true, role: access.role, adminToolsReady: access.ready }, 200,
       { 'Set-Cookie': `${COOKIE}=${token}; Max-Age=${SESSION_TTL}; Path=/; HttpOnly; Secure; SameSite=Strict` });
