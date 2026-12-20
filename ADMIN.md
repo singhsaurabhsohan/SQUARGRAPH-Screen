@@ -1,12 +1,12 @@
 # Admin setup (watch.squargraph.com/admin/)
 
-Sign-in is by a one-time 8-digit code emailed to a single admin address. Settings are saved by the site's worker straight to this repository, so nobody types a GitHub token in the browser.
+Sign-in is by a one-time 8-digit code emailed to the configured Owner or a listed Editor. Settings are saved by the site's worker straight to this repository, so nobody types a GitHub token in the browser.
 
 ## One-time setup in Cloudflare (Workers & Pages > axischronicle > Settings > Variables and Secrets)
 
 | Name | Type | Value |
 | --- | --- | --- |
-| `ADMIN_EMAIL` | Text | The only address allowed to sign in |
+| `ADMIN_EMAIL` | Text | The permanent Owner for the current configuration |
 | `ADMIN_SECRET` | Secret | A random string of 32+ characters (signs codes and sessions) |
 | `GITHUB_TOKEN` | Secret | Fine-grained token, repository `SQUARGRAPH-Screen` only, Contents: Read and write, longest expiry offered (1 year). Put a reminder in your calendar to renew it. |
 | `RESEND_API_KEY` | Secret | API key from resend.com (free plan is enough) |
@@ -44,3 +44,15 @@ To let any viewer receive codes you must verify a sending domain in Resend (Doma
 Verified the 100,000-iteration PBKDF2 setting with `wrangler dev --local` (workerd) and a local D1 fixture. The profile edit endpoint set a PIN, rejected an incorrect PIN, and accepted the correct PIN and saved the edit.
 
 Use owner-assigned India age ratings in the Series editor. A series rating applies to its episodes unless an episode or individual title has its own owner-assigned rating. A restricted profile treats unrated titles as restricted. For a standalone video, the catalogue's optional `titles[].rating` accepts `U`, `UA 7+`, `UA 13+`, `UA 16+`, and `A`.
+
+### Phase 4 PR 1 release order
+
+1. Apply `migrations/0002_admin_roles_and_audit.sql` manually to `varta-viewers` before merging the PR. Use `wrangler d1 execute varta-viewers --remote --file migrations/0002_admin_roles_and_audit.sql`. The file is safe to apply more than once. The Worker checks the tables directly. Later migrations begin at `0003`.
+2. The configured `ADMIN_EMAIL` keeps access to the existing dashboard before the migration. The dashboard shows a setup message until the new tools are available. As Owner, add or revoke up to 10 Editors. Editors request their own email codes and have read-only access to content. The Owner remains controlled by `ADMIN_EMAIL`.
+3. To roll back, revert the application PR and retain the additive tables. The previous dashboard uses Owner-only sign-in.
+
+Admin code requests return a generic result. Once the migration is applied, each address has a limit of 30 requests per UTC minute and 10 deliveries per UTC hour, subject to Resend's existing account limits. After 300 requests in a UTC minute, the Worker stops recording counters for unlisted addresses for the rest of the minute. The Owner and Editors still use their own budgets. Each valid sign-in challenge allows up to 10 code checks before it expires.
+
+The Owner can find an account by its exact email, export its data directly to the browser, or delete one account after typing the full email. The Owner's export contains viewer account, library, profile, and rating data and omits PIN hashes, codes, and session data. The delete and its audit event commit in the same D1 transaction.
+
+Audit records retain masked emails, purpose-keyed HMAC identifiers, timestamps, actions, and outcomes. Ordinary entries expire after 90 days. Viewer export and deletion entries expire after 12 months. Expired entries are hidden from the audit screen and purged in batches when new activity is recorded.

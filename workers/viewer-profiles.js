@@ -16,10 +16,6 @@ const profileKey = env => `${env.ADMIN_SECRET}:varta-profile`;
 const resetKey = env => `${env.ADMIN_SECRET}:varta-pin-reset`;
 const missingProfileTable = error => /no such table:\s*(?:main\.)?viewer_profiles\b/i.test(error?.message ?? '');
 
-export async function hasProfileTables(env) {
-  return Boolean(await env.VIEWERS.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'viewer_profiles'").first());
-}
-
 export function emptyProfileCookie() {
   return `${PROFILE_COOKIE}=; Max-Age=0; ${cookieOptions}`;
 }

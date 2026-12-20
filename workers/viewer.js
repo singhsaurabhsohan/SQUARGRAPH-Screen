@@ -1,4 +1,5 @@
-import { activeProfile, emptyProfileCookie, handleProfiles, hasProfileTables } from './viewer-profiles.js';
+import { hasProfileTables, viewerDeletionStatements } from './viewer-data.js';
+import { activeProfile, emptyProfileCookie, handleProfiles } from './viewer-profiles.js';
 import { handleRatings } from './viewer-ratings.js';
 // Viewer accounts for watch.squargraph.com: email one-time code sign-in, library sync in D1 (binding VIEWERS).
 // Uses ADMIN_SECRET (with a different key suffix), RESEND_API_KEY and MAIL_FROM. Resend only delivers to arbitrary
@@ -137,20 +138,12 @@ export async function handleViewer(request, env) {
     return saved ? json({ ok: true }) : fail('Sign in required', 401);
   }
   if (route === '' && request.method === 'DELETE') {
-    const remove = [];
-    if (await hasProfileTables(env)) {
+    const withProfiles = await hasProfileTables(env);
+    if (withProfiles) {
       const active = await activeProfile(request, env, viewer.u);
       if (active?.pin_hash) return fail('Switch to an unrestricted profile or remove the age limit before deleting the account.', 403);
-      for (const table of ['viewer_votes', 'viewer_vote_limits', 'viewer_profiles']) {
-        remove.push(env.VIEWERS.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(viewer.u));
-      }
     }
-    await env.VIEWERS.batch([
-      ...remove,
-      env.VIEWERS.prepare('DELETE FROM login_codes WHERE email = (SELECT email FROM users WHERE id = ?)').bind(viewer.u),
-      env.VIEWERS.prepare('DELETE FROM viewer_data WHERE user_id = ?').bind(viewer.u),
-      env.VIEWERS.prepare('DELETE FROM users WHERE id = ?').bind(viewer.u)
-    ]);
+    await env.VIEWERS.batch(viewerDeletionStatements(env.VIEWERS, viewer.u, withProfiles));
     return endSession();
   }
   return fail('Not found', 404);
