@@ -1,9 +1,13 @@
+import { setupAdminTools } from './admin-tools.js?v=1';
 import { ageRatings } from '/assets/js/screen-age.js';
 const $ = id => document.getElementById(id);
 const videoIdPattern = /^[\w-]{11}$/;
 const MAX_MANUAL = 12;
 
 let challenge = '';
+let loginEmail = '';
+let adminRole = null;
+let adminToolsReady = false;
 let mode = 'auto';
 let settings = { autoplay: true, interval: 6.5 };
 let overrides = {};
@@ -127,11 +131,11 @@ let focusKey = null;
 function render(keepFocus = true) {
   const rows = $('rows');
   const list = mode === 'auto' ? autoRows : manualRows;
-  $('add').hidden = mode !== 'manual' || $('tab-slides').hidden;
+  $('add').hidden = adminRole !== 'owner' || mode !== 'manual' || $('tab-slides').hidden;
   const active = document.activeElement;
   const marker = keepFocus && active?.dataset?.k ? { k: active.dataset.k, start: active.selectionStart } : null;
   if (!list.length) {
-    rows.replaceChildren(el('p', { class: 'ad-panel' }, mode === 'auto' ? 'No releases found in the YouTube feed right now.' : 'No slides yet. Click "Add slide".'));
+    rows.replaceChildren(el('p', { class: 'ad-panel' }, mode === 'auto' ? 'No releases found in the YouTube feed right now.' : adminRole === 'owner' ? 'No slides yet. Click "Add slide".' : 'No slides yet.'));
     return;
   }
   rows.replaceChildren(...list.map((row, index) => {
@@ -163,9 +167,20 @@ function render(keepFocus = true) {
     const off = row.kind === 'auto' ? row.hidden : row.enabled === false;
     return el('div', { class: `ad-row${off ? ' is-off' : ''}` }, coverBlock(row, index), fields);
   }));
+  preserveReadOnly();
   if (marker) {
     const node = rows.querySelector(`[data-k="${marker.k}"]`);
     if (node) { node.focus(); try { node.setSelectionRange(marker.start, marker.start); } catch {} }
+  }
+}
+
+function preserveReadOnly() {
+  if (adminRole !== 'editor') return;
+  for (const input of document.querySelectorAll('#app input, #app select, #app textarea')) {
+    if (!input.disabled) {
+      input.disabled = true;
+      input.dataset.editorDisabled = '';
+    }
   }
 }
 
@@ -180,10 +195,10 @@ async function loadLibrary(into, onPick) {
       const name = item.path.split('/').pop();
       if (onPick) return el('button', { class: 'ad-tile', type: 'button', onclick: () => onPick(item.path) }, image, el('small', {}, name));
       return el('div', { class: 'ad-tile' }, image, el('small', {}, `${name} (${Math.round(item.size / 1024)} KB)`),
-        el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: async () => {
+        ...(adminRole === 'editor' ? [] : [el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: async () => {
           if (!confirm(`Delete ${name}? Slides using it fall back to the YouTube cover.`)) return;
           try { await api('covers', { method: 'DELETE', body: { path: item.path } }); for (const row of [...autoRows, ...manualRows]) if (row.cover === item.path) row.cover = ''; say($('status'), 'Cover deleted.', 'ok'); loadLibrary(into); render(); } catch (error) { say($('status'), error.message, 'error'); }
-        } }, 'Delete'));
+        } }, 'Delete')]));
     }));
   } catch (error) { into.replaceChildren(el('p', { class: 'ad-msg is-error' }, error.message)); }
 }
@@ -202,9 +217,9 @@ async function loadHistory() {
     box.replaceChildren(...commits.map(c => el('div', { class: 'ad-panel' },
       el('b', {}, c.message), el('small', { class: 'ad-msg' }, new Date(c.date).toLocaleString()),
       el('div', { class: 'ad-actions' },
-        el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: async () => {
+        ...(adminRole === 'editor' ? [] : [el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: async () => {
           try { const { config } = await api(`config?ref=${c.sha}`); applyConfig(config); await refreshAuto(); switchTab('slides'); say($('status'), 'Older version loaded. Press Save to restore it.', 'ok'); } catch (error) { say($('status'), error.message, 'error'); }
-        } }, 'Load into editor'),
+        } }, 'Load into editor')]),
         el('a', { class: 'ad-btn ad-ghost ad-small', href: c.url, target: '_blank', rel: 'noopener' }, 'View on GitHub')))));
   } catch (error) { box.replaceChildren(el('p', { class: 'ad-msg is-error' }, error.message)); }
 }
@@ -267,6 +282,7 @@ async function loadSeries() {
   if (!feed.length) await loadFeed();
   $('feedVideos').replaceChildren(...feed.map(v => el('option', { value: v.id, label: v.title })));
   renderSeries();
+  preserveReadOnly();
 }
 function ratingField(item, label = 'Series age rating') {
   const control = el('select', {},
@@ -362,20 +378,35 @@ async function save() {
 }
 
 // ---- views ----
-const tabs = ['overview', 'slides', 'videos', 'series', 'site', 'media', 'history'];
+const ownerTabs = new Set(['editors', 'viewers', 'audit']);
+const tabs = [...document.querySelectorAll('[data-tab]')];
+const adminTools = setupAdminTools(api);
+for (const tab of tabs) {
+  tab.id = `open-${tab.dataset.tab}`;
+  tab.setAttribute('aria-controls', `tab-${tab.dataset.tab}`);
+  const panel = $(`tab-${tab.dataset.tab}`);
+  panel.setAttribute('role', 'tabpanel');
+  panel.setAttribute('aria-labelledby', tab.id);
+}
 let activeTab = 'overview';
 function switchTab(name) {
   activeTab = name;
-  for (const tab of document.querySelectorAll('[data-tab]')) tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
-  for (const id of tabs) $(`tab-${id}`).hidden = id !== name;
-  const editable = ['slides', 'videos', 'series', 'site'].includes(name);
+  for (const tab of tabs) {
+    const current = tab.dataset.tab === name;
+    tab.setAttribute('aria-selected', String(current));
+    tab.tabIndex = current ? 0 : -1;
+    $(`tab-${tab.dataset.tab}`).hidden = !current;
+  }
+  const editable = adminRole === 'owner' && ['slides', 'videos', 'series', 'site'].includes(name);
   $('bar').hidden = !editable;
-  $('add').hidden = name !== 'slides' || mode !== 'manual';
+  $('add').hidden = !editable || name !== 'slides' || mode !== 'manual';
   if (name === 'overview') renderOverview();
   if (name === 'videos') renderVideos();
   if (name === 'series') loadSeries();
   if (name === 'media') loadLibrary($('library'));
   if (name === 'history') loadHistory();
+  if (adminRole === 'owner' && adminToolsReady && ownerTabs.has(name)) adminTools.load(name);
+  preserveReadOnly();
 }
 
 const numberFormat = new Intl.NumberFormat('en-IN');
@@ -417,13 +448,33 @@ function renderVideos() {
 }
 
 function showLogin() {
+  adminTools.clear();
+  seriesList = null;
+  adminRole = null;
+  adminToolsReady = false;
+  loginEmail = '';
   $('app').hidden = true;
   $('signOut').hidden = true;
   $('login').hidden = false;
   $('emailForm').hidden = false;
   $('codeForm').hidden = true;
 }
-async function showApp() {
+async function showApp(info) {
+  adminTools.clear();
+  for (const input of document.querySelectorAll('[data-editor-disabled]')) {
+    input.disabled = false;
+    delete input.dataset.editorDisabled;
+  }
+  adminRole = info.role;
+  adminToolsReady = Boolean(info.adminToolsReady);
+  $('app').dataset.role = adminRole;
+  $('adminAccess').textContent = adminRole === 'editor' ? 'Editor · Read-only access' :
+    adminToolsReady ? 'Owner' : 'Owner · Apply migration 0002 to enable Editors, viewer data tools, and audit.';
+  for (const tab of tabs) if (ownerTabs.has(tab.dataset.tab)) tab.hidden = adminRole !== 'owner' || !adminToolsReady;
+  $('save').hidden = adminRole !== 'owner';
+  $('addSeries').hidden = adminRole !== 'owner';
+  $('libUploadBtn').hidden = adminRole !== 'owner';
+  $('libUpload').hidden = true;
   say($('status'), 'Loading…');
   $('login').hidden = true;
   $('app').hidden = false;
@@ -439,7 +490,8 @@ $('emailForm').addEventListener('submit', async event => {
   event.preventDefault();
   say($('loginMsg'), 'Sending code…');
   try {
-    ({ challenge } = await api('request-code', { method: 'POST', body: { email: $('email').value } }));
+    loginEmail = $('email').value.trim();
+    ({ challenge } = await api('request-code', { method: 'POST', body: { email: loginEmail } }));
     $('emailForm').hidden = true;
     $('codeForm').hidden = false;
     $('code').focus();
@@ -450,10 +502,10 @@ $('codeForm').addEventListener('submit', async event => {
   event.preventDefault();
   say($('loginMsg'), 'Checking…');
   try {
-    await api('verify', { method: 'POST', body: { challenge, code: $('code').value } });
+    const info = await api('verify', { method: 'POST', body: { challenge, email: loginEmail, code: $('code').value } });
     $('code').value = '';
     say($('loginMsg'), '');
-    await showApp();
+    await showApp(info);
   } catch (error) { say($('loginMsg'), error.message, 'error'); }
 });
 $('back').addEventListener('click', showLogin);
@@ -466,7 +518,20 @@ $('add').addEventListener('click', () => {
   render();
 });
 document.querySelectorAll('input[name=mode]').forEach(input => input.addEventListener('change', () => { mode = input.value; render(false); }));
-document.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+for (const tab of tabs) {
+  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+  tab.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const visible = tabs.filter(item => !item.hidden);
+    const index = visible.indexOf(tab);
+    const direction = event.key === 'ArrowLeft' ? -1 : 1;
+    const next = event.key === 'Home' ? visible[0] : event.key === 'End' ? visible.at(-1) :
+      visible[(index + direction + visible.length) % visible.length];
+    event.preventDefault();
+    switchTab(next.dataset.tab);
+    next.focus();
+  });
+}
 $('pickerClose').addEventListener('click', () => $('picker').close());
 $('libUploadBtn').addEventListener('click', () => $('libUpload').click());
 $('libUpload').addEventListener('change', async event => {
@@ -479,5 +544,5 @@ $('libUpload').addEventListener('change', async event => {
 try {
   const info = await (await fetch('/api/admin/session', { credentials: 'same-origin' })).json();
   $('setup').hidden = info.ready === true;
-  if (info.signedIn) await showApp();
+  if (info.signedIn) await showApp(info);
 } catch { say($('loginMsg'), 'Could not reach the admin service.', 'error'); }

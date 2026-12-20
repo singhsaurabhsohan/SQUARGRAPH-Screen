@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=6">
-  <script type="module" src="/admin/admin.js?v=5"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=7">
+  <script type="module" src="/admin/admin.js?v=6"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -34,6 +34,7 @@
     </section>
 
     <section id="app" hidden>
+      <p class="ad-access ad-msg" id="adminAccess" role="status"></p>
       <nav class="ad-tabs" role="tablist" aria-label="Admin sections">
         <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
         <button role="tab" data-tab="slides" aria-selected="false">Hero slides</button>
@@ -42,6 +43,9 @@
         <button role="tab" data-tab="site" aria-selected="false">Site</button>
         <button role="tab" data-tab="media" aria-selected="false">Media library</button>
         <button role="tab" data-tab="history" aria-selected="false">History</button>
+        <button role="tab" data-tab="editors" aria-selected="false" hidden>Editors</button>
+        <button role="tab" data-tab="viewers" aria-selected="false" hidden>Viewers</button>
+        <button role="tab" data-tab="audit" aria-selected="false" hidden>Audit</button>
       </nav>
 
       <div id="tab-overview">
@@ -140,6 +144,61 @@
           <p>Recent saves of the hero settings. Load an older version into the editor, then press Save to bring it back.</p>
         </div>
         <div id="history" class="ad-rows"></div>
+      </div>
+
+      <div id="tab-editors" hidden>
+        <div class="ad-panel">
+          <h1>Editors</h1>
+          <p>Up to 10 Editors can view admin content. They request a sign-in code with the email you add here.</p>
+          <form id="editorForm" class="ad-form">
+            <label>Editor email<input id="editorEmail" type="email" autocomplete="off" maxlength="254" required></label>
+            <button class="ad-btn" type="submit">Add Editor</button>
+          </form>
+          <p id="editorStatus" class="ad-msg" role="status"></p>
+          <ul id="editorList" class="ad-tool-list"></ul>
+        </div>
+      </div>
+
+      <div id="tab-viewers" hidden>
+        <div class="ad-panel">
+          <h1>Viewers</h1>
+          <form id="viewerLookup" class="ad-form">
+            <label>Exact viewer email<input id="viewerEmail" type="email" autocomplete="off" maxlength="254" required></label>
+            <button id="viewerFind" class="ad-btn" type="submit">Find viewer</button>
+          </form>
+          <p id="viewerStatus" class="ad-msg" role="status"></p>
+          <div id="viewerMatch" class="ad-actions" hidden>
+            <button id="viewerExport" class="ad-btn ad-ghost" type="button">Export viewer data</button>
+            <button id="viewerDelete" class="ad-btn ad-ghost" type="button">Delete viewer</button>
+          </div>
+          <form id="viewerDeleteForm" class="ad-form" hidden>
+            <p>This permanently deletes the account and its data, including profiles and ratings.</p>
+            <label>Type the full viewer email<input id="viewerConfirm" type="email" autocomplete="off" maxlength="254" required></label>
+            <div class="ad-actions">
+              <button id="viewerDeleteSubmit" class="ad-btn ad-danger" type="submit">Delete account and data</button>
+              <button id="viewerCancel" class="ad-btn ad-ghost" type="button">Cancel</button>
+            </div>
+          </form>
+        </div>
+        <div class="ad-panel ad-tool-section">
+          <h2>Viewer accounts</h2>
+          <p id="viewerListStatus" class="ad-msg" role="status"></p>
+          <ul id="viewerList" class="ad-tool-list"></ul>
+          <div class="ad-actions ad-pagination" aria-label="Viewer pages">
+            <button id="viewerPrevious" class="ad-btn ad-ghost ad-small" type="button" disabled>Previous</button>
+            <span id="viewerPage" class="ad-msg" role="status"></span>
+            <button id="viewerNext" class="ad-btn ad-ghost ad-small" type="button" disabled>Next 25</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-audit" hidden>
+        <div class="ad-panel">
+          <h1>Audit</h1>
+          <p>Recent admin activity. Viewer export and deletion entries are retained for 12 months. Other entries are retained for 90 days.</p>
+          <p id="auditStatus" class="ad-msg" role="status"></p>
+          <ul id="auditList" class="ad-tool-list"></ul>
+        </div>
       </div>
 
       <div class="ad-bar" id="bar">

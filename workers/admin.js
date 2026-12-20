@@ -1,8 +1,10 @@
+import { adminAccess, allowAdminAuth, auditedContent, challengeId, normaliseEmail } from './admin-access.js';
+import { handleAdminTools, ownerTools } from './admin-tools.js';
 import { validAgeRating } from '../assets/js/screen-age.js';
 import { catalogueTeasers } from '../assets/js/screen-schedule.js';
 
-// Admin API for watch.squargraph.com. Sign-in is by a one-time code emailed to the single allowed address.
-// Variable: ADMIN_EMAIL (the only address allowed to sign in). Optional: MAIL_FROM.
+// Admin API for watch.squargraph.com. The configured Owner and listed Editors sign in by email code.
+// Variable: ADMIN_EMAIL (Owner). Optional: MAIL_FROM.
 // Secrets (set in Cloudflare, never in the repo): ADMIN_SECRET (32+ chars), GITHUB_TOKEN, RESEND_API_KEY.
 // Optional binding: ADMIN_LIMIT (Workers rate limiting).
 const REPO = 'singhsaurabhsohan/SQUARGRAPH-Screen';
@@ -68,9 +70,11 @@ const adminEmail = env => (typeof env.ADMIN_EMAIL === 'string' ? env.ADMIN_EMAIL
 const secretReady = env => typeof env.ADMIN_SECRET === 'string' && env.ADMIN_SECRET.length >= 32 && Boolean(adminEmail(env));
 
 async function session(request, env) {
-  if (!secretReady(env)) return null;
-  const payload = await open(env.ADMIN_SECRET, readCookie(request, COOKIE));
-  return payload?.s === 'admin' && payload.e === adminEmail(env) ? payload : null;
+  const payload = secretReady(env) ? await open(env.ADMIN_SECRET, readCookie(request, COOKIE)) : null;
+  const email = payload?.s === 'admin' ? normaliseEmail(payload.e) : '';
+  const access = await adminAccess(env, email);
+  const revoked = access.role === 'editor' && access.grant !== payload?.g;
+  return { ...access, role: revoked ? null : access.role, email };
 }
 
 async function limited(request, env, scope) {
@@ -80,14 +84,14 @@ async function limited(request, env, scope) {
   return !success;
 }
 
-async function sendCode(env, code) {
+async function sendCode(env, recipient, code) {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: env.MAIL_FROM || 'VARTA Admin <onboarding@resend.dev>',
       reply_to: env.MAIL_REPLY_TO || 'squargraph@gmail.com',
-      to: [adminEmail(env)],
+      to: [recipient],
       subject: `Your VARTA admin code: ${code}`,
       text: `Your sign-in code is ${code}\n\nIt works for 10 minutes. If you did not ask for it, ignore this email.\n\nVARTA by SQUARGRAPH™`
     })
@@ -235,20 +239,38 @@ function isWebp(bytes) {
   return head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP';
 }
 
-async function handleApi(request, env, route, url) {
+const editorReads = new Set(['config', 'catalogue', 'history', 'covers']);
+
+async function handleApi(request, env, route, url, ctx) {
   if (route === 'session' && request.method === 'GET') {
     const active = await session(request, env);
-    return json({ signedIn: Boolean(active), ready: secretReady(env) && Boolean(env.GITHUB_TOKEN) && Boolean(env.RESEND_API_KEY) });
+    return json({ signedIn: Boolean(active.role), role: active.role, adminToolsReady: active.ready,
+      ready: secretReady(env) && Boolean(env.GITHUB_TOKEN) && Boolean(env.RESEND_API_KEY) });
   }
   if (request.method !== 'GET' && request.headers.get('Origin') !== url.origin) return fail('Blocked', 403);
 
+  const now = Math.floor(Date.now() / 1000);
   if (route === 'request-code' && request.method === 'POST') {
     if (!secretReady(env) || !env.RESEND_API_KEY) return fail('Admin sign-in is not set up yet', 503);
     if (await limited(request, env, 'code')) return fail('Too many attempts. Wait a minute.', 429);
     const body = await request.json().catch(() => ({}));
-    const challenge = await sign(env.ADMIN_SECRET, { e: adminEmail(env), x: Math.floor(Date.now() / 1000) + CODE_TTL, n: b64url(crypto.getRandomValues(new Uint8Array(12))) });
-    if (text(body.email, 200).toLowerCase() === adminEmail(env)) {
-      if (!(await sendCode(env, await codeFor(env.ADMIN_SECRET, challenge)))) return fail('The email could not be sent. Check the mail settings.', 502);
+    const email = normaliseEmail(body?.email);
+    const access = await adminAccess(env, email);
+    if (access.ready && !await allowAdminAuth(env, 'code', Math.floor(now / 60), 30)) {
+      return fail('Too many attempts. Wait a minute.', 429);
+    }
+    const challenge = await sign(env.ADMIN_SECRET, {
+      s: 'admin-code', a: await challengeId(env, email, access.grant), x: now + CODE_TTL, n: b64url(crypto.getRandomValues(new Uint8Array(12))),
+    });
+    if (access.role) {
+      async function deliver() {
+        if (!access.ready || await allowAdminAuth(env, 'delivery', Math.floor(now / 86400), 10)) {
+          await sendCode(env, email, await codeFor(env.ADMIN_SECRET, challenge));
+        }
+      }
+      const delivery = deliver().catch(() => {});
+      if (ctx?.waitUntil) ctx.waitUntil(delivery);
+      else await delivery;
     }
     return json({ challenge });
   }
@@ -256,17 +278,32 @@ async function handleApi(request, env, route, url) {
     if (!secretReady(env)) return fail('Admin sign-in is not set up yet', 503);
     if (await limited(request, env, 'verify')) return fail('Too many attempts. Wait a minute.', 429);
     const body = await request.json().catch(() => ({}));
-    const payload = await open(env.ADMIN_SECRET, body.challenge);
-    const entered = text(body.code, 12).replace(/\s/g, '');
-    if (!payload || payload.e !== adminEmail(env) || !same(await codeFor(env.ADMIN_SECRET, body.challenge), entered)) return fail('That code is wrong or has expired.', 401);
-    const token = await sign(env.ADMIN_SECRET, { s: 'admin', e: adminEmail(env), x: Math.floor(Date.now() / 1000) + SESSION_TTL });
-    return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE}=${token}; Max-Age=${SESSION_TTL}; Path=/; HttpOnly; Secure; SameSite=Strict` });
+    const email = normaliseEmail(body?.email ?? adminEmail(env));
+    const access = await adminAccess(env, email);
+    if (access.ready && !await allowAdminAuth(env, 'verify', Math.floor(now / 60), 60)) {
+      return fail('Too many attempts. Wait a minute.', 429);
+    }
+    const payload = await open(env.ADMIN_SECRET, body?.challenge);
+    const entered = text(body?.code, 12).replace(/\s/g, '');
+    const matches = payload?.s === 'admin-code' ? same(payload.a ?? '', await challengeId(env, email, access.grant)) :
+      access.role === 'owner' && payload?.s === undefined && payload?.e === email;
+    if (!access.role || !matches || !same(await codeFor(env.ADMIN_SECRET, body.challenge), entered)) {
+      return fail('That code is wrong or has expired.', 401);
+    }
+    const token = await sign(env.ADMIN_SECRET, { s: 'admin', e: email, g: access.grant, x: now + SESSION_TTL });
+    return json({ ok: true, role: access.role, adminToolsReady: access.ready }, 200,
+      { 'Set-Cookie': `${COOKIE}=${token}; Max-Age=${SESSION_TTL}; Path=/; HttpOnly; Secure; SameSite=Strict` });
   }
   if (route === 'logout' && request.method === 'POST') {
     return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict` });
   }
 
-  if (!(await session(request, env))) return fail('Sign in required', 401);
+  const active = await session(request, env);
+  if (!active.role) return fail('Sign in required', 401);
+  if (active.role === 'editor' && (request.method !== 'GET' || !editorReads.has(route))) {
+    return fail('Editors have read-only access to content.', 403);
+  }
+  if (ownerTools.has(route)) return handleAdminTools(request, env, active, route, url);
   if (!env.GITHUB_TOKEN) return fail('GitHub access is not set up yet', 503);
 
   try {
@@ -286,7 +323,8 @@ async function handleApi(request, env, route, url) {
     if (route === 'config' && request.method === 'PUT') {
       let config;
       try { config = normaliseConfig(await request.json()); } catch (e) { return fail(e.message); }
-      await commit(env, CONFIG_PATH, toB64(JSON.stringify(config, null, 2) + '\n'), 'Admin: update hero and settings');
+      await auditedContent(env, active, 'config.update', CONFIG_PATH,
+        () => commit(env, CONFIG_PATH, toB64(JSON.stringify(config, null, 2) + '\n'), 'Admin: update hero and settings'));
       return json({ ok: true, config });
     }
     if (route === 'catalogue' && request.method === 'GET') {
@@ -314,7 +352,8 @@ async function handleApi(request, env, route, url) {
       }
       let catalogue;
       try { catalogue = normaliseCatalogue(input); } catch (e) { return fail(e.message); }
-      await commit(env, CATALOGUE_PATH, toB64(JSON.stringify(catalogue, null, 2) + '\n'), 'Admin: update series catalogue', previousSha);
+      await auditedContent(env, active, 'catalogue.update', CATALOGUE_PATH,
+        () => commit(env, CATALOGUE_PATH, toB64(JSON.stringify(catalogue, null, 2) + '\n'), 'Admin: update series catalogue', previousSha));
       return json({ ok: true, catalogue });
     }
     if (route === 'history' && request.method === 'GET') {
@@ -334,7 +373,7 @@ async function handleApi(request, env, route, url) {
       if (!isWebp(bytes)) return fail('Cover must be a WebP image');
       const slug = text(body.name, 60).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'cover';
       const path = `assets/covers/${slug}-${Date.now().toString(36)}.webp`;
-      await commit(env, path, String(body.data), `Admin: add cover ${slug}`);
+      await auditedContent(env, active, 'cover.upload', path, () => commit(env, path, String(body.data), `Admin: add cover ${slug}`));
       return json({ ok: true, path: '/' + path });
     }
     if (route === 'covers' && request.method === 'DELETE') {
@@ -343,7 +382,8 @@ async function handleApi(request, env, route, url) {
       const path = body.path.slice(1);
       const sha = await currentSha(env, path);
       if (!sha) return fail('Not found', 404);
-      await gh(env, `contents/${path}`, { method: 'DELETE', body: JSON.stringify({ message: `Admin: remove cover ${path.split('/').pop()}`, sha, branch: BRANCH }) });
+      await auditedContent(env, active, 'cover.delete', path, () => gh(env, `contents/${path}`,
+        { method: 'DELETE', body: JSON.stringify({ message: `Admin: remove cover ${path.split('/').pop()}`, sha, branch: BRANCH }) }));
       return json({ ok: true });
     }
   } catch (error) {
@@ -352,10 +392,11 @@ async function handleApi(request, env, route, url) {
   return fail('Not found', 404);
 }
 
-export async function handleAdmin(request, env) {
+export async function handleAdmin(request, env, ctx) {
   const url = new URL(request.url);
   const route = url.pathname.replace(/^\/api\/admin\/?/, '').replace(/\/$/, '');
-  return handleApi(request, env, route, url);
+  try { return await handleApi(request, env, route, url, ctx); }
+  catch { return fail('Admin is temporarily unavailable. Try again shortly.', 503); }
 }
 
 export { sign, open, codeFor, readCookie, json, fail, same, b64url, text as cleanText };

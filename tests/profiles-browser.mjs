@@ -127,7 +127,7 @@ try {
   const admin = await setup(adminContext, avatar);
   const errors = [];
   admin.on('pageerror', error => errors.push(error.message));
-  await admin.route('**/api/admin/session', route => route.fulfill({ json: { ready: true, signedIn: true } }));
+  await admin.route('**/api/admin/session', route => route.fulfill({ json: { ready: true, signedIn: true, role: 'owner', adminToolsReady: false } }));
   await admin.route('**/api/admin/config', route => route.fulfill({ json: { config: {} } }));
   let submitted;
   await admin.route('**/api/admin/catalogue', route => {

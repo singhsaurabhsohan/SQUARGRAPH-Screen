@@ -61,7 +61,8 @@ button.ad-tile:hover { border-color: var(--accent); }
 .ad-badge { position: absolute; left: 8px; bottom: 8px; display: grid; gap: 4px; max-width: calc(100% - 16px); }
 .ad-badge b { display: inline-block; width: fit-content; padding: 3px 9px; border-radius: 5px; background: var(--accent); color: var(--on); font-size: 12px; }
 .ad-badge span { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #ffb199; text-shadow: 0 1px 3px #000; }
-.ad-row.is-off { opacity: .55; }
+.ad-row.is-off { border-style: dashed; }
+.ad-row.is-off .ad-stage img { opacity: .55; }
 .ad-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ad-btn { text-decoration: none; display: inline-flex; align-items: center; }
 
@@ -89,3 +90,15 @@ select { min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); bor
   .ad-top img { width: 96px; }
   .ad-top .ad-small { padding-inline: 8px; }
 }
+
+/* Owner tools and read-only Editor views */
+.ad-access { margin-bottom: 12px; }
+.ad-tool-section { margin-top: 14px; }
+.ad-tool-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.ad-tool-row, .ad-audit-row { min-width: 0; padding-top: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.ad-tool-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.ad-audit-row { display: grid; gap: 2px; }
+.ad-audit-row small, .ad-audit-row span { color: var(--muted); }
+.ad-pagination { align-items: center; }
+.ad-danger { background: #ff907f; color: var(--on); }
+#app[data-role="editor"] :is(.ad-order, .ad-cover-actions, #addSeries, #libUploadBtn, #libUpload, #bar) { display: none; }
