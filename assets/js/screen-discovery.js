@@ -1,4 +1,4 @@
-import { playlistId, titleEntries } from './screen-catalogue.js?v=1';
+import { playlistId, titleEntries } from './screen-catalogue.js?v=2';
 
 const day = 24 * 60 * 60 * 1000;
 const typeLabels = { video: 'Video', episode: 'Episode', series: 'Series', playlist: 'Playlist' };

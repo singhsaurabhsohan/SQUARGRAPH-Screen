@@ -1,12 +1,14 @@
-import { setupSearch } from './screen-search.js?v=1';
-import { isNewRelease } from './screen-discovery.js?v=1';
-import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=1';
+import { viewerState, visibleToProfile } from './screen-viewer-state.js';
+import { shareAction, startAt } from './screen-playback.js';
+import { setupSearch } from './screen-search.js?v=2';
+import { isNewRelease } from './screen-discovery.js?v=2';
+import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=2';
 import { upcomingTeasers } from './screen-schedule.js?v=1';
-import { library, trackPlayback } from './screen-library.js?v=2';
-import { browseVideos, catalogueResource, hiddenVideoIds, playlistId, publishedSeries, titleEntries, titleUrl, vartaFeed, videoId, watchRanks } from './screen-catalogue.js?v=1';
+import { library, trackPlayback } from './screen-library.js?v=3';
+import { browseVideos, catalogueResource, hiddenVideoIds, playlistId, publishedSeries, titleEntries, titleUrl, vartaFeed, videoId, watchRanks } from './screen-catalogue.js?v=2';
 import { screenIcon } from './screen-icons.js';
 import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=5';
-import { setupViewer } from './viewer.js?v=3';
+import { setupViewer } from './viewer.js?v=4';
 
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
@@ -88,11 +90,12 @@ function nextVideo(id) {
   const channel = catalogue.find(entry => entry.videos?.some(item => item.id === id));
   if (!channel) return null;
   const items = [...channel.videos].sort(latestFirst);
-  const next = items.slice(items.findIndex(item => item.id === id) + 1).find(item => item.embeddable !== false && videoId.test(item.id));
+  const next = items.slice(items.findIndex(item => item.id === id) + 1).find(item => item.embeddable !== false && videoId.test(item.id) && visibleToProfile(publicTitles.get(item.id)));
   return next ? { ...next, channel: 'VARTA' } : null;
 }
 
-export function showPlayer(item, type, source, trigger) {
+export function showPlayer(item, type, source, trigger, start = null) {
+  if (viewerState.ageLimit && (type === 'playlists' || !visibleToProfile(publicTitles.get(item.id)))) return;
   stopPreview();
   if (!player) {
     player = element('dialog', 'screen-player');
@@ -128,7 +131,7 @@ export function showPlayer(item, type, source, trigger) {
   if (isVideo && !trailer) {
     embedUrl.searchParams.set('enablejsapi', '1');
     embedUrl.searchParams.set('origin', location.origin);
-    if (resume > 0) embedUrl.searchParams.set('start', String(resume));
+    if (start !== null || resume > 0) embedUrl.searchParams.set('start', String(start ?? resume));
   }
   embed.src = embedUrl.href;
   embed.title = `YouTube player for ${item.title}`;
@@ -149,22 +152,10 @@ export function showPlayer(item, type, source, trigger) {
       actions.append(button);
     }
   } else actions.append(sourceLink);
-  if (!trailer && navigator.clipboard?.writeText) {
-    const copy = iconButton('link', 'Copy link');
-    const feedback = element('span', 'screen-action-status');
-    feedback.setAttribute('role', 'status');
-    copy.addEventListener('click', async () => {
-      const url = new URL(isVideo ? titleUrl(item.id) : `/?playlist=${item.id}`, location.origin);
-      try {
-        await navigator.clipboard.writeText(url.href);
-        feedback.textContent = 'Link copied';
-        copy.replaceChildren(screenIcon('check'));
-      } catch {
-        feedback.textContent = 'Could not copy';
-        copy.replaceChildren(screenIcon('link'));
-      }
-    });
-    actions.append(copy, feedback);
+  if (!trailer) {
+    const url = isVideo ? titleUrl(item.id) : `/?playlist=${item.id}`;
+    actions.append(shareAction(url, 'Share'));
+    if (isVideo) actions.append(shareAction(url, 'Share from current time', () => stopTracking?.playhead(), publicTitles.get(item.id)?.duration));
   }
   player.replaceChildren(header, embed, actions);
   if (!player.open) player.showModal();
@@ -233,6 +224,7 @@ function renderCard(item, type, headingTag) {
       element('span', 'screen-visually-hidden', ` ${label}`));
     details.append(metric);
   }
+  if (video && library.watched(item)) details.append(element('span', 'screen-badge', 'Watched'));
   if (details.childElementCount) body.append(details);
   if (item.position > 0 && item.duration > item.position) {
     const progress = element('progress', 'screen-tile-progress');
@@ -243,11 +235,29 @@ function renderCard(item, type, headingTag) {
   }
   const actions = element('div', 'screen-tile-actions');
   actions.append(saveButton(item, type));
+  if (resume) {
+    const watched = element('button', 'screen-button screen-button--outline', 'Mark as watched');
+    watched.type = 'button';
+    watched.addEventListener('click', () => updateContinueAction(() => library.markWatched(item)));
+    const remove = element('button', 'screen-button screen-button--outline', 'Remove');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove ${item.title} from Continue Watching`);
+    remove.addEventListener('click', () => updateContinueAction(() => library.clear(item.id)));
+    actions.classList.add('screen-progress-actions');
+    actions.append(watched, remove);
+  }
   if (canEmbed) actions.append(externalLink(`Open ${item.title} on YouTube`, source, 'screen-tile-source', 'youtube'));
   body.append(actions);
   if (video) enablePreview(cover, previewId(item.id), item.title);
   article.append(cover, body);
   return article;
+}
+
+function updateContinueAction(change) {
+  const fallback = document.querySelector('[data-screen-library]');
+  fallback?.focus();
+  change();
+  document.querySelector('#continue [data-screen-results] [data-save-key]')?.focus();
 }
 
 function latestFirst(first, second) {
@@ -300,13 +310,17 @@ function todayIst() {
 }
 
 function previewId(id) {
-  return verifiedPreview(catalogue[0]?.videos ?? [], publicTitles.get(id)?.trailer, id);
+  const trailer = publicTitles.get(id)?.trailer;
+  return verifiedPreview(catalogue[0]?.videos ?? [], visibleToProfile(publicTitles.get(trailer)) ? trailer : null, id);
 }
 
 function renderSeries(source) {
   const section = document.querySelector('[data-series-shelf]');
   if (!section) return;
-  const list = publishedSeries(editorial, blocked, source?.videos);
+  const list = publishedSeries(editorial, blocked, source?.videos)
+    .filter(item => visibleToProfile(publicTitles.get(`series:${item.id}`)))
+    .map(item => ({ ...item, episodes: item.episodes.filter(episode => visibleToProfile(publicTitles.get(episode.video))) }))
+    .filter(item => item.episodes.length);
   section.hidden = !list.length;
   const results = section.querySelector('[data-screen-results]');
   const signature = JSON.stringify(list.map(item => [item, previewId(`series:${item.id}`)]));
@@ -427,9 +441,11 @@ function renderShowcase(channel) {
   const controls = showcase.querySelector('[data-showcase-controls]');
   const slideLayer = showcase.querySelector('[data-showcase-slides]');
   const canRotate = heroConfig?.autoplay !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const videos = (channel?.videos ?? []).filter(item => item.embeddable !== false && videoId.test(item.id) && item.title)
+  const videos = (channel?.videos ?? []).filter(item =>
+    item.embeddable !== false && videoId.test(item.id) && item.title && visibleToProfile(publicTitles.get(item.id)))
     .map(item => ({ ...item, channel: 'VARTA' })).sort(latestFirst);
-  const features = heroSlides(videos);
+  const features = heroSlides(videos).filter(item =>
+    visibleToProfile(publicTitles.get(youtubeIdFrom(item.link) || item.id)));
   if (!features.length) {
     intro.hidden = false;
     content.hidden = true;
@@ -593,7 +609,9 @@ const updateSearch = setupSearch((item, trigger) => {
 function vartaLibrary(entries) {
   if (!heroConfig || !editorial) return [];
   const series = new Set(publishedSeries(editorial, blocked, catalogue[0]?.videos).map(item => item.id));
-  return entries.filter(item => !retiredChannels.has(item.channel?.toLowerCase()) &&
+  return entries.filter(item =>
+    (!viewerState.ageLimit || (item.field !== 'playlists' && visibleToProfile(publicTitles.get(item.field === 'series' ? `series:${item.id}` : item.id)))) &&
+    !retiredChannels.has(item.channel?.toLowerCase()) &&
     (item.field === 'series' ? series.has(item.id) : !blocked.has(item.id)));
 
 }
@@ -681,12 +699,14 @@ function showSharedTitle(channels) {
   if (!sharedTitle) return;
   const field = sharedTitle.has('watch') ? 'videos' : 'playlists';
   const id = sharedTitle.get(field === 'videos' ? 'watch' : 'playlist');
+  const sharedTime = sharedTitle.get('t');
   sharedTitle = null;
   if (!id || !(field === 'videos' ? videoId : playlistId).test(id)) return;
   const channel = channels.find(entry => entry[field]?.some(item => item.id === id));
   const item = channel?.[field].find(title => title.id === id);
   if (!item || item.embeddable === false || player?.open) return;
-  showPlayer({ ...item, channel: 'VARTA' }, field, youtubeUrl(item, field), document.querySelector('[data-screen-library]'));
+  const time = startAt(sharedTime, publicTitles.get(item.id)?.duration);
+  showPlayer({ ...item, channel: 'VARTA' }, field, youtubeUrl(item, field), document.querySelector('[data-screen-library]'), time);
 }
 
 for (const section of profileSections) {
@@ -701,13 +721,22 @@ if (header) {
   updateHeader();
 }
 setupLibrary();
-setupViewer();
+export const viewerReady = setupViewer();
+document.addEventListener('screen-library-error', event => {
+  const status = document.querySelector('[data-library-error]');
+  if (status) status.textContent = event.detail;
+});
 updateLibraryShelves();
 
 function render(section, source) {
   const { screenField: field, screenOrder } = section.dataset;
   const idPattern = field === 'videos' ? videoId : playlistId;
-  const items = (source?.[field] ?? []).filter(item => idPattern.test(item.id) && typeof item.title === 'string')
+  if (field === 'playlists' && viewerState.ageLimit) {
+    section.hidden = true;
+    return;
+  }
+  const items = (source?.[field] ?? []).filter(item => idPattern.test(item.id) && typeof item.title === 'string' &&
+    (field !== 'videos' || visibleToProfile(publicTitles.get(item.id))))
     .map(item => ({ ...item, channel: 'VARTA' }));
   if (field === 'videos') items.sort(latestFirst);
   const pinned = Array.isArray(heroConfig?.pinnedVideos) ? heroConfig.pinnedVideos : [];
@@ -726,7 +755,7 @@ function render(section, source) {
     document.querySelector('[data-popular-nav]').hidden = section.hidden;
   }
   const signature = JSON.stringify(field === 'videos' ? content.map(item =>
-    [item, previewId(item.id), isNewRelease(item.published)]) : content);
+    [item, previewId(item.id), isNewRelease(item.published), library.watched(item)]) : content);
   if (results.dataset.signature !== signature && !results.contains(document.activeElement) && !player?.open) {
     const headingTag = section.querySelector('.screen-section-heading h2') ? 'h3' : 'h4';
     results.replaceChildren(...content.map(item => renderCard(item, field, headingTag)));
@@ -752,7 +781,7 @@ function renderUpcoming() {
   const section = document.querySelector('[data-coming-soon]');
   if (!section) return;
   clearTimeout(scheduleTimer);
-  const teasers = upcomingTeasers(editorial?.upcoming);
+  const teasers = viewerState.ageLimit ? [] : upcomingTeasers(editorial?.upcoming);
   section.hidden = !teasers.length;
   const shelf = section.querySelector('[data-screen-results]');
   shelf.replaceChildren(...teasers.map(teaser => {
@@ -788,6 +817,7 @@ async function refresh() {
       catalogueResource('/assets/data/catalogue.json').catch(() => editorial),
       vartaFeed().catch(() => null),
     ]);
+    await viewerReady;
     editorial = content;
     applySiteSettings();
     if (!config || !content) throw new Error('Catalogue unavailable');
@@ -801,6 +831,10 @@ async function refresh() {
       playlistsDelayed: !feed || feed.playlistsDelayed || !Array.isArray(feed.playlists),
     };
     setTitleContext(config, content, source);
+    if (viewerState.ageLimit) {
+      source.videos = source.videos.filter(item => visibleToProfile(publicTitles.get(item.id)));
+      source.playlists = [];
+    }
     renderSeries(source);
     renderUpcoming();
     updateLibraryShelves();

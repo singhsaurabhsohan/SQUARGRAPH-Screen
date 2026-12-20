@@ -1,3 +1,5 @@
+import { validAgeRating } from './screen-age.js';
+
 export const videoId = /^[\w-]{11}$/;
 export const playlistId = /^[\w-]{10,100}$/;
 const seriesId = /^[a-z0-9-]{1,80}$/;
@@ -50,6 +52,10 @@ export function browseVideos(videos, config, catalogue) {
   );
 }
 
+function ownerRating(...values) {
+  return values.find(validAgeRating);
+}
+
 export function titleEntries(source, config, catalogue) {
   const videos = browseVideos(source?.videos, config, catalogue);
   const blocked = hiddenVideoIds(config, catalogue);
@@ -81,13 +87,14 @@ export function titleEntries(source, config, catalogue) {
       duration: editorial.duration || video.duration,
       tags: [...array(editorial.tags), ...array(show?.tags), ...array(video.tags)],
       trailer: editorial.trailer || show?.trailer,
+      rating: ownerRating(editorial.rating, episode?.rating, show?.rating),
       show, episode, type: 'video',
     });
   }
   for (const [id, { show, episode }] of episodeInfo) {
     if (!entries.has(id) && episode.title) entries.set(id, {
       id, title: episode.title, cover: show.cover, year: show.year, genre: show.genre,
-      tags: show.tags, trailer: show.trailer, show, episode, type: 'video',
+      tags: show.tags, trailer: show.trailer, rating: ownerRating(episode.rating, show.rating), show, episode, type: 'video',
     });
   }
   for (const show of series) entries.set(`series:${show.id}`, { ...show, show, type: 'series' });

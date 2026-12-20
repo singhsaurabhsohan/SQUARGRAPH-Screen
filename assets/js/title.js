@@ -1,11 +1,15 @@
-import { library } from './screen-library.js?v=2';
-import { element, saveButton, setTitleContext, showPlayer, youtubeUrl } from './screen.js?v=20';
-import { catalogueResource, relatedTitles, titleEntries, titleUrl, vartaFeed, videoId } from './screen-catalogue.js?v=1';
+import { visibleToProfile, viewerState } from './screen-viewer-state.js';
+import { startAt } from './screen-playback.js';
+import { showRatings } from './screen-ratings.js';
+import { library } from './screen-library.js?v=3';
+import { element, saveButton, setTitleContext, showPlayer, viewerReady, youtubeUrl } from './screen.js?v=21';
+import { catalogueResource, relatedTitles, titleEntries, titleUrl, vartaFeed, videoId } from './screen-catalogue.js?v=2';
 import { screenIcon } from './screen-icons.js';
 import { createYouTubeControl } from './screen-youtube.js?v=5';
 
 const $ = (selector) => document.querySelector(selector);
-const requested = new URLSearchParams(location.search).get('id') ?? '';
+const params = new URLSearchParams(location.search);
+const requested = params.get('id') ?? '';
 const status = $('[data-title-status]');
 const retry = $('[data-title-retry]');
 let busy = false;
@@ -64,8 +68,10 @@ function youtubeLink(item, label) {
   return link;
 }
 
-function episodeUrl(show, video) {
-  return `/series/?s=${encodeURIComponent(show.id)}&e=${encodeURIComponent(video)}`;
+function episodeUrl(show, video, time) {
+  const query = new URLSearchParams({ s: show.id, e: video });
+  if (time !== null && time !== undefined) query.set('t', String(time));
+  return `/series/?${query}`;
 }
 
 function renderEpisodes(current, entries) {
@@ -95,7 +101,7 @@ function renderEpisodes(current, entries) {
 }
 
 function renderRelated(current, entries) {
-  const related = relatedTitles(current, entries);
+  const related = relatedTitles(current, new Map([...entries].filter(([, item]) => visibleToProfile(item))));
   if (!related.length) return;
   const box = $('[data-title-related-items]');
   for (const item of related) {
@@ -116,28 +122,31 @@ function renderRelated(current, entries) {
 
 function renderTitle(item, { entries, videos, blocked }) {
   const isSeries = item.type === 'series';
-  const resumeEpisode = isSeries ? item.show.episodes.find(episode => library.position({ id: episode.video }) > 0) : null;
-  const startEpisode = isSeries ? resumeEpisode ?? item.show.episodes[0] : null;
+  const allowed = item.show?.episodes.filter(episode => visibleToProfile(entries.get(episode.video)));
+  if (item.show) item = { ...item, show: { ...item.show, episodes: allowed } };
+  const resumeEpisode = isSeries ? allowed.find(episode => library.position({ id: episode.video }) > 0) : null;
+  const startEpisode = isSeries ? resumeEpisode ?? allowed[0] : null;
+  const time = startAt(params.get('t'), isSeries ? entries.get(startEpisode.video)?.duration : item.duration);
   document.title = `${item.title} | VARTA by SQUARGRAPH™`;
   $('[data-title-name]').textContent = item.title;
   showCover(item);
   const year = typeof item.published === 'string' ? new Date(item.published).getUTCFullYear() : 0;
-  textField('[data-title-meta]', [item.year || year || '', item.genre, formatDuration(item.duration)].filter(Boolean).join(' · '));
+  textField('[data-title-meta]', [item.year || year || '', item.genre, item.rating, formatDuration(item.duration)].filter(Boolean).join(' · '));
   textField('[data-title-description]', item.description || '');
 
   const controls = $('[data-title-actions]');
-  const resume = isSeries ? Boolean(resumeEpisode) : library.position(item) > 0;
+  const resume = time === null && (isSeries ? Boolean(resumeEpisode) : library.position(item) > 0);
   const watch = { ...item, channel: 'VARTA' };
   if (isSeries) {
     const link = element('a', 'screen-button screen-button--primary');
-    link.href = episodeUrl(item.show, startEpisode.video);
+    link.href = episodeUrl(item.show, startEpisode.video, time);
     link.append(screenIcon('play'), document.createTextNode(resume ? 'Resume' : 'Play'));
     controls.append(link, saveButton({ ...watch, id: item.show.id }, 'series', 'My List'));
   } else {
     const source = youtubeUrl(watch, 'videos');
     if (watch.embeddable === false) controls.append(youtubeLink(watch, 'Watch on YouTube'));
     else controls.append(action(resume ? 'Resume' : 'Play', 'play',
-      event => showPlayer(watch, 'videos', source, event.currentTarget), true));
+      event => showPlayer(watch, 'videos', source, event.currentTarget, time), true));
     controls.append(saveButton(watch, 'videos', 'My List'), createYouTubeControl('video', item.id, youtubeLink(watch, 'Like on YouTube')));
   }
 
@@ -154,14 +163,15 @@ function renderTitle(item, { entries, videos, blocked }) {
     }));
   }
   const trailer = videos.find(video => video.id === item.trailer && video.embedVerified === true && video.embeddable === true);
-  if (trailer && !blocked.has(trailer.id) && trailer.id !== item.id) {
+  if (trailer && !blocked.has(trailer.id) && trailer.id !== item.id && visibleToProfile(entries.get(trailer.id))) {
     controls.append(action('Trailer', 'play', event =>
       showPlayer(trailer, 'trailer', youtubeUrl(trailer, 'videos'), event.currentTarget)));
   }
 
   renderEpisodes(item, entries);
   renderRelated(item, entries);
-  $('[data-title-body]').hidden = $('[data-title-description]').hidden && $('[data-title-episodes]').hidden && $('[data-title-related]').hidden;
+  showRatings($('[data-title-ratings]'), item.id);
+  $('[data-title-body]').hidden = false;
   $('[data-title-hero]').hidden = false;
   status.hidden = true;
 }
@@ -180,10 +190,14 @@ async function load() {
       catalogueResource('/assets/data/catalogue.json'),
       vartaFeed().catch(() => null),
     ]);
+    await viewerReady;
     const titles = titleEntries(source, config, catalogue);
     const current = titles.entries.get(requested);
     setTitleContext(config, catalogue, { ...source, videos: titles.videos });
-    if (current) renderTitle(current, titles);
+    if (current && (!visibleToProfile(current) || (viewerState.ageLimit && current.type === 'series' &&
+      !current.show.episodes.some(episode => visibleToProfile(titles.entries.get(episode.video)))))) {
+      titleStatus('Title locked', 'This title is restricted by the age limit on this VARTA profile.');
+    } else if (current) renderTitle(current, titles);
     else if (titles.blocked.has(requested) || requested.startsWith('series:') || (Array.isArray(source?.videos) && !source.videosDelayed)) {
       titleStatus('Title unavailable', 'This title is not available in the VARTA catalogue.');
     } else titleStatus('Catalogue temporarily unavailable', 'We couldn’t check for this title. Try again shortly.', true);

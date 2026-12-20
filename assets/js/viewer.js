@@ -1,10 +1,24 @@
-import { library } from './screen-library.js?v=2';
+import { profileChanges } from './screen-profile-library.js';
+import { library } from './screen-library.js?v=3';
+import { viewerState } from './screen-viewer-state.js';
+import { profilePanel } from './screen-profiles-ui.js';
 
 let account = null;
 let pushTimer;
 let syncing = false;
 let pendingWrite = false;
-let writeInFlight = false;
+let writeInFlight;
+let profiles;
+let profileChangesChannel;
+try {
+  profileChangesChannel = new BroadcastChannel('varta-profile-context');
+  profileChangesChannel.addEventListener('message', () => location.reload());
+} catch {}
+
+function reloadViewer() {
+  profileChangesChannel?.postMessage('changed');
+  location.reload();
+}
 let immediateWrite = false;
 
 function el(tag, className, text) {
@@ -22,7 +36,7 @@ async function api(path, options = {}) {
     signal: AbortSignal.timeout(15000)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Try again.'), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Try again.'), { status: response.status, data });
   return data;
 }
 
@@ -31,20 +45,40 @@ function schedulePush() {
   pushTimer = setTimeout(push, 3000);
 }
 
+async function sendLibrary() {
+  if (!profiles) return api('data', { method: 'PUT', keepalive: true, body: { library: library.snapshot() } });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const change = profileChanges(profiles.library, library.profileSnapshot());
+      if (Object.values(change).every(entries => !entries.length)) return;
+      const body = { profileId: profiles.active.id, revision: profiles.revision, library: change };
+      const result = await api('profiles/library', {
+        method: 'PUT', keepalive: new TextEncoder().encode(JSON.stringify(body)).length < 60_000, body,
+      });
+      profiles.revision = result.revision;
+      profiles.library = result.library;
+      library.merge(result.library);
+      return;
+    } catch (error) {
+      if (error.status !== 409 || !Number.isInteger(error.data?.revision) || !error.data.library) throw error;
+      profiles.revision = error.data.revision;
+      profiles.library = error.data.library;
+      library.merge(error.data.library);
+    }
+  }
+  throw new Error('The library is busy. Try again shortly.');
+}
+
 async function push() {
   clearTimeout(pushTimer);
   if (!account || !pendingWrite || writeInFlight) return;
   pendingWrite = false;
-  writeInFlight = true;
-  try {
-    await api('data', { method: 'PUT', keepalive: true, body: { library: library.snapshot() } });
-  } catch {
-    // Retain the local library. Retry on the next change or when leaving the page.
+  writeInFlight = sendLibrary();
+  try { await writeInFlight; }
+  catch {
     pendingWrite = Boolean(account);
     return;
-  } finally {
-    writeInFlight = false;
-  }
+  } finally { writeInFlight = null; }
   if (pendingWrite) {
     if (immediateWrite) push();
     else schedulePush();
@@ -53,6 +87,17 @@ async function push() {
 
 async function pull() {
   syncing = true;
+  try {
+    const result = await api('profiles');
+    if (result.available) {
+      profiles = result;
+      viewerState.update(result.active, true);
+      library.useProfile(result.library);
+      syncing = false;
+      return;
+    }
+  } catch {}
+  viewerState.update(null, true, false);
   try {
     const { library: remote } = await api('data');
     library.merge(remote);
@@ -68,6 +113,7 @@ export async function setupViewer() {
   if (!buttons.length) return;
   let info;
   try { info = await api('session'); } catch {}
+  if (!info?.signedIn) viewerState.update(null, false, Boolean(info));
   let trigger;
 
   const dialog = el('dialog', 'screen-account');
@@ -119,26 +165,47 @@ export async function setupViewer() {
       try {
         const result = await api('verify', { method: 'POST', body: { challenge, code: code.value } });
         account = { email: result.email };
-        render();
-        close();
-        await pull();
+        reloadViewer();
       } catch (error) { say(error.message); submit.disabled = false; }
     });
     code.focus();
   }
 
+  async function flushProfile() {
+    if (writeInFlight) await writeInFlight.catch(() => {});
+    if (pendingWrite) await push();
+    if (pendingWrite) throw new Error('Your library could not sync. Try again shortly.');
+  }
+
+  async function changeProfile(route, body, reload) {
+    if (!route.startsWith('reset/')) await flushProfile();
+    const result = await api(`profiles/${route}`, { method: 'POST', body: { ...body, profileId: profiles.active.id } });
+    if (reload) reloadViewer();
+    return result;
+  }
+
   function showAccount() {
     const out = el('button', 'screen-button screen-button--outline', 'Sign out'); out.type = 'button';
-    out.addEventListener('click', async () => { try { await api('logout', { method: 'POST' }); } catch {} account = null; render(); close(); });
+    out.addEventListener('click', async () => {
+      try { await flushProfile(); await api('logout', { method: 'POST' }); reloadViewer(); }
+      catch (error) { say(error.message); }
+    });
     const remove = el('button', 'screen-button screen-button--outline', 'Delete account and data'); remove.type = 'button';
     remove.addEventListener('click', async () => {
-      if (!confirm('Delete your account and the data stored with it? Titles saved in this browser stay on this device.')) return;
-      try { await api('', { method: 'DELETE' }); account = null; render(); close(); } catch (error) { say(error.message); }
+      if (!confirm('Delete your account and its profiles, libraries, and ratings? This browser’s guest library stays on this device.')) return;
+      try { await api('', { method: 'DELETE' }); reloadViewer(); } catch (error) { say(error.message); }
     });
-    const actions = el('div', 'series-actions'); actions.append(out, remove);
-    dialog.replaceChildren(closeButton(), title('Your account'), el('p', '', `Signed in as ${account.email}. Your saved titles and viewing progress sync across your devices.`), actions, status);
+    const actions = el('div', 'series-actions'); actions.append(out);
+    if (!profiles?.active.locked) actions.append(remove);
+    const content = [closeButton(), title('Your account'), el('p', '', `Signed in as ${account.email}.`)];
+    if (profiles) content.push(profilePanel(profiles, { change: changeProfile, say, onUpdate(result) {
+      profiles = result;
+      showAccount();
+      dialog.querySelector('.screen-profile-choice[aria-current]')?.focus();
+    } }));
+    dialog.replaceChildren(...content, actions, status);
     say('');
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
   }
 
   function render() {
@@ -174,5 +241,5 @@ export async function setupViewer() {
     push();
   });
 
-  if (info?.signedIn) { account = { email: info.email }; render(); pull(); } else render();
+  if (info?.signedIn) { account = { email: info.email }; render(); await pull(); } else render();
 }

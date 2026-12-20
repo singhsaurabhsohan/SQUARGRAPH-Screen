@@ -1,3 +1,5 @@
+import { activeProfile, emptyProfileCookie, handleProfiles, hasProfileTables } from './viewer-profiles.js';
+import { handleRatings } from './viewer-ratings.js';
 // Viewer accounts for watch.squargraph.com: email one-time code sign-in, library sync in D1 (binding VIEWERS).
 // Uses ADMIN_SECRET (with a different key suffix), RESEND_API_KEY and MAIL_FROM. Resend only delivers to arbitrary
 // addresses once a sending domain is verified and MAIL_FROM uses it.
@@ -40,18 +42,25 @@ export function cleanLibrary(input) {
   return { saved, history };
 }
 
-async function sendCode(env, email, code) {
+async function sendCode(env, email, code, purpose) {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: env.MAIL_FROM || 'VARTA <onboarding@resend.dev>', to: [email],
       reply_to: env.MAIL_REPLY_TO || 'squargraph@gmail.com',
-      subject: `Your VARTA sign-in code: ${code}`,
-      text: `Your VARTA sign-in code is ${code}\n\nIt works for 10 minutes. If you did not ask for it, ignore this email.\n\nVARTA by SQUARGRAPH™`
+      subject: `Your VARTA ${purpose ? 'profile PIN reset' : 'sign-in'} code: ${code}`,
+      text: `Your VARTA code${purpose ? ` to ${purpose}` : ''} is ${code}\n\nIt works for 10 minutes. If you did not ask for it, ignore this email.\n\nVARTA by SQUARGRAPH™`
     })
   });
   return response.ok;
+}
+
+function endSession() {
+  const headers = new Headers();
+  headers.append('Set-Cookie', `${COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict`);
+  headers.append('Set-Cookie', emptyProfileCookie());
+  return json({ ok: true }, 200, headers);
 }
 
 export async function handleViewer(request, env) {
@@ -66,6 +75,14 @@ export async function handleViewer(request, env) {
   }
   if (request.method !== 'GET' && request.headers.get('Origin') !== url.origin) return fail('Blocked', 403);
   const now = Math.floor(Date.now() / 1000);
+  if (route === 'ratings' || route === 'profiles' || route.startsWith('profiles/')) {
+    try {
+      return await (route === 'ratings' ? handleRatings(request, env, viewer, now) :
+        handleProfiles(request, env, viewer, route, now, sendCode));
+    } catch {
+      return fail('Viewer features are temporarily unavailable. Try again shortly.', 503);
+    }
+  }
 
   if (route === 'request-code' && request.method === 'POST') {
     if (!env.RESEND_API_KEY) return fail('Email sign-in is not available yet', 503);
@@ -76,6 +93,8 @@ export async function handleViewer(request, env) {
     const hourly = await env.VIEWERS.prepare('SELECT COUNT(*) AS n FROM login_codes WHERE requested_at > ?').bind(now - 3600).first();
     if (recent.n > 0) return fail('A code was just sent. Wait a minute before asking again.', 429);
     if (hourly.n >= 300) return fail('Sign-in is busy right now. Try again later.', 429);
+    const daily = await env.VIEWERS.prepare('SELECT COUNT(*) AS n FROM login_codes WHERE requested_at > ?').bind(now - 86400).first();
+    if (daily.n >= 90) return fail('Sign-in is busy right now. Try again shortly.', 429);
     await env.VIEWERS.prepare('INSERT INTO login_codes (email, requested_at) VALUES (?, ?)').bind(email, now).run();
     await env.VIEWERS.prepare('DELETE FROM login_codes WHERE requested_at < ?').bind(now - 86400).run();
     const challenge = await sign(keyFor(env), { s: 'viewer-code', e: email, x: now + CODE_TTL, n: b64url(crypto.getRandomValues(new Uint8Array(12))) });
@@ -97,7 +116,7 @@ export async function handleViewer(request, env) {
     return json({ ok: true, email: payload.e }, 200, { 'Set-Cookie': `${COOKIE}=${token}; Max-Age=${SESSION_TTL}; Path=/; HttpOnly; Secure; SameSite=Strict` });
   }
   if (route === 'logout' && request.method === 'POST') {
-    return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict` });
+    return endSession();
   }
 
   if (!viewer) return fail('Sign in required', 401);
@@ -112,15 +131,27 @@ export async function handleViewer(request, env) {
     const library = cleanLibrary(body.library);
     const data = JSON.stringify(library);
     if (data.length > MAX_DATA_BYTES) return fail('Too much data', 413);
-    await env.VIEWERS.prepare('INSERT INTO viewer_data (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(viewer.u, data, now).run();
-    return json({ ok: true });
+    const saved = await env.VIEWERS.prepare(`INSERT INTO viewer_data (user_id, data, updated_at)
+      SELECT id, ?, ? FROM users WHERE id = ?
+      ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at RETURNING user_id`).bind(data, now, viewer.u).first();
+    return saved ? json({ ok: true }) : fail('Sign in required', 401);
   }
   if (route === '' && request.method === 'DELETE') {
+    const remove = [];
+    if (await hasProfileTables(env)) {
+      const active = await activeProfile(request, env, viewer.u);
+      if (active?.pin_hash) return fail('Switch to an unrestricted profile or remove the age limit before deleting the account.', 403);
+      for (const table of ['viewer_votes', 'viewer_vote_limits', 'viewer_profiles']) {
+        remove.push(env.VIEWERS.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(viewer.u));
+      }
+    }
     await env.VIEWERS.batch([
+      ...remove,
+      env.VIEWERS.prepare('DELETE FROM login_codes WHERE email = (SELECT email FROM users WHERE id = ?)').bind(viewer.u),
       env.VIEWERS.prepare('DELETE FROM viewer_data WHERE user_id = ?').bind(viewer.u),
       env.VIEWERS.prepare('DELETE FROM users WHERE id = ?').bind(viewer.u)
     ]);
-    return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict` });
+    return endSession();
   }
   return fail('Not found', 404);
 }

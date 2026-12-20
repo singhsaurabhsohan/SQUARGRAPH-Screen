@@ -1,75 +1,84 @@
+import { addLibraryEntry, cleanProfileLibrary, emptyProfileLibrary, entryKey, mergeProfileLibrary, removeLibraryEntry } from './screen-profile-library.js';
+
 const storageKey = 'sqg-screen-library-v1';
-const videoId = /^[\w-]{11}$/;
-const playlistId = /^[\w-]{10,100}$/;
-const seriesId = /^[a-z0-9-]{1,80}$/;
-let state = { saved: [], history: [] };
+let guest = emptyProfileLibrary();
+let state = guest;
+let profileActive = false;
 
-function isTitle(entry) {
-  if (!entry || typeof entry.id !== 'string' || typeof entry.title !== 'string') return false;
-  return (entry.field === 'videos' && videoId.test(entry.id)) || (entry.field === 'playlists' && playlistId.test(entry.id)) || (entry.field === 'series' && seriesId.test(entry.id));
-}
-
-try {
-  const raw = JSON.parse(localStorage.getItem(storageKey) || '{}');
-  state = {
-    saved: (Array.isArray(raw.saved) ? raw.saved : []).filter(isTitle).slice(0, 60),
-    history: (Array.isArray(raw.history) ? raw.history : []).filter(entry => isTitle(entry) && entry.field === 'videos' && Number.isFinite(entry.position)).slice(0, 24),
-  };
-} catch {}
+try { guest = cleanProfileLibrary(JSON.parse(localStorage.getItem(storageKey) || '{}')); state = guest; } catch {}
 
 function save(reason) {
-  try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch {}
+  if (!profileActive) {
+    guest = state;
+    try { localStorage.setItem(storageKey, JSON.stringify(guest)); } catch {}
+  }
   document.dispatchEvent(new CustomEvent('screen-library-change', { detail: reason }));
 }
 
 function entryFor(item, field) {
-  return { id: item.id, field, title: item.title.slice(0, 220), channel: item.channel?.slice(0, 100) || '', embeddable: item.embeddable !== false };
+  return { id: item.id, field, title: item.title, channel: item.channel, embeddable: item.embeddable };
 }
 
-function mergeUnique(first, second, limit, key) {
-  const seen = new Set();
-  return [...first, ...second].filter(entry => { const k = key(entry); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, limit);
+function update(next, reason) {
+  if (JSON.stringify(state) === JSON.stringify(next)) return;
+  state = next;
+  save(reason);
+}
+
+function mutation(change, reason) {
+  try { update(change(), reason); }
+  catch (error) { document.dispatchEvent(new CustomEvent('screen-library-error', { detail: error.message })); }
 }
 
 export const library = {
-  snapshot() { return { saved: state.saved, history: state.history }; },
-  // Merge another copy (from a viewer account) into this device: union, local entries win.
+  snapshot() {
+    const legacy = ({ updatedAt, ...entry }) => entry;
+    return { saved: state.saved.map(legacy), history: state.history.map(legacy) };
+  },
+  profileSnapshot() { return state; },
+  useProfile(data) {
+    profileActive = true;
+    update(cleanProfileLibrary(data), 'sync');
+  },
+  useGuest() {
+    profileActive = false;
+    update(guest, 'sync');
+  },
   merge(remote) {
-    const saved = (Array.isArray(remote?.saved) ? remote.saved : []).filter(isTitle);
-    const history = (Array.isArray(remote?.history) ? remote.history : []).filter(entry => isTitle(entry) && entry.field === 'videos' && Number.isFinite(entry.position));
-    state = {
-      saved: mergeUnique(state.saved, saved, 60, e => `${e.field}:${e.id}`),
-      history: mergeUnique(state.history, history, 24, e => e.id),
-    };
-    save('sync');
+    try { update(mergeProfileLibrary(remote, state), 'sync'); } catch {}
   },
   get saved() { return state.saved; },
   get history() { return state.history; },
-  has(item, field) { return state.saved.some(entry => entry.id === item.id && entry.field === field); },
+  has(item, field) { return state.saved.some(entry => entryKey(entry) === entryKey({ id: item.id, field })); },
   position(item) { return state.history.find(entry => entry.id === item.id)?.position ?? 0; },
+  watched(item) { return state.watched.some(entry => entry.id === item.id); },
   toggle(item, field) {
-    if (!isTitle({ ...item, field })) return false;
-    const present = this.has(item, field);
-    state.saved = present ? state.saved.filter(entry => !(entry.id === item.id && entry.field === field)) : [entryFor(item, field), ...state.saved].slice(0, 60);
-    save('saved');
-    return !present;
+    const entry = entryFor(item, field);
+    mutation(() => this.has(item, field) ? removeLibraryEntry(state, 'saved', entry) : addLibraryEntry(state, 'saved', entry), 'saved');
+    return this.has(item, field);
   },
   progress(item, current, duration) {
-    if (!isTitle({ ...item, field: 'videos' }) || !Number.isFinite(current) || !Number.isFinite(duration) || duration <= 0) return;
-    if (current < 8) return;
+    if (!Number.isFinite(current) || !Number.isFinite(duration) || duration <= 0 || current < 8) return;
     if (current / duration >= .97 || duration - current < 4) {
-      this.clear(item.id);
+      this.markWatched(item);
       return;
     }
     const entry = { ...entryFor(item, 'videos'), position: Math.floor(current), duration: Math.floor(duration) };
     if (state.history.some(value => value.id === entry.id && value.position === entry.position && value.duration === entry.duration)) return;
-    state.history = [entry, ...state.history.filter(value => value.id !== item.id)].slice(0, 24);
-    save('history');
+    mutation(() => addLibraryEntry(state, 'history', entry), 'history');
+  },
+  markWatched(item) {
+    const entry = entryFor(item, 'videos');
+    if (this.watched(item) && !this.position(item)) return;
+    const now = Date.now();
+    mutation(() => mergeProfileLibrary(state, {
+      watched: [{ ...entry, updatedAt: now }],
+      removed: [{ list: 'history', id: entry.id, field: entry.field, updatedAt: now }],
+    }, now), 'history');
   },
   clear(id) {
-    const previous = state.history.length;
-    state.history = state.history.filter(entry => entry.id !== id);
-    if (state.history.length !== previous) save('history');
+    if (!state.history.some(entry => entry.id === id)) return;
+    mutation(() => removeLibraryEntry(state, 'history', { id, field: 'videos' }), 'history');
   },
 };
 
@@ -120,7 +129,7 @@ export function trackPlayback(frame, item, onEnded) {
         clearInterval(interval);
         if (event.data === 0) {
           finished = true;
-          library.clear(item.id);
+          library.markWatched(item);
           try { onEnded?.(); } catch {}
         } else if (event.data === 1) {
           finished = false;
@@ -134,12 +143,17 @@ export function trackPlayback(frame, item, onEnded) {
   }).catch(() => {});
   document.addEventListener('visibilitychange', saveWhenHidden, { capture: true });
   window.addEventListener('pagehide', savePosition, { capture: true });
-  return () => {
+  function stop() {
     stopped = true;
     savePosition();
     clearInterval(interval);
     document.removeEventListener('visibilitychange', saveWhenHidden, { capture: true });
     window.removeEventListener('pagehide', savePosition, { capture: true });
     try { controller?.destroy(); } catch {}
+  }
+  stop.playhead = () => {
+    try { return { time: controller?.getCurrentTime?.(), duration: controller?.getDuration?.() }; }
+    catch { return {}; }
   };
+  return stop;
 }

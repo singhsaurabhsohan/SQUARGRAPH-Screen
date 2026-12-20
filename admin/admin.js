@@ -1,3 +1,4 @@
+import { ageRatings } from '/assets/js/screen-age.js';
 const $ = id => document.getElementById(id);
 const videoIdPattern = /^[\w-]{11}$/;
 const MAX_MANUAL = 12;
@@ -267,6 +268,14 @@ async function loadSeries() {
   $('feedVideos').replaceChildren(...feed.map(v => el('option', { value: v.id, label: v.title })));
   renderSeries();
 }
+function ratingField(item, label = 'Series age rating') {
+  const control = el('select', {},
+    el('option', { value: '', selected: !item.rating }, 'Unrated'),
+    ...ageRatings.map(rating => el('option', { value: rating, selected: rating === item.rating }, rating)));
+  control.setAttribute('aria-label', label);
+  control.addEventListener('change', () => { item.rating = control.value; });
+  return field(label, control);
+}
 function renderSeries() {
   const box = $('seriesRows');
   if (!seriesList.length) return box.replaceChildren(el('p', { class: 'ad-panel' }, 'No series yet. Click "Add series".'));
@@ -286,12 +295,13 @@ function renderSeries() {
         el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => openPicker({ get cover() { return item.cover; }, set cover(v) { item.cover = v; renderSeries(); } }) }, 'Library'),
         ...(item.cover ? [el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { item.cover = ''; renderSeries(); } }, 'Remove')] : []), file));
     const episodes = (item.episodes ||= []).map((ep, i) => {
-      const video = el('input', { value: ep.video, placeholder: 'Pick a video or paste a YouTube link', list: 'feedVideos' });
+      const video = el('input', { value: ep.video, placeholder: 'Pick a video or paste a YouTube link' });
+      video.setAttribute('list', 'feedVideos');
       video.addEventListener('change', () => { const id = youtubeId(video.value); ep.video = id || video.value; if (id && !ep.title) { ep.title = feed.find(v => v.id === id)?.title || ''; } renderSeries(); });
       const number = (key, label, min) => { const n = el('input', { type: 'number', min, max: key === 'season' ? 50 : 999, value: ep[key] }); n.addEventListener('input', () => { ep[key] = Number(n.value) || min; }); return field(label, n); };
       const title = el('input', { type: 'text', maxLength: 120, value: ep.title, placeholder: 'Episode title (optional, defaults to the video title)' });
       title.addEventListener('input', () => { ep.title = title.value; });
-      return el('div', { class: 'ad-episode' }, field('Video', video), el('div', { class: 'ad-pair' }, number('season', 'Season', 1), number('number', 'Episode', 1)), field('Title', title),
+      return el('div', { class: 'ad-episode' }, field('Video', video), el('div', { class: 'ad-pair' }, number('season', 'Season', 1), number('number', 'Episode', 1)), field('Title', title), ratingField(ep, `Episode ${ep.number} age rating`),
         el('div', { class: 'ad-order' },
           el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', disabled: i === 0, onclick: () => { [item.episodes[i - 1], item.episodes[i]] = [item.episodes[i], item.episodes[i - 1]]; renderSeries(); } }, 'Up'),
           el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { item.episodes.splice(i, 1); renderSeries(); } }, 'Remove')));
@@ -299,7 +309,7 @@ function renderSeries() {
     return el('div', { class: 'ad-row' }, cover, el('div', { class: 'ad-fields' },
       el('label', { class: 'ad-check' }, published, 'Published'),
       field('Title', input('title', { type: 'text', maxLength: 80 })), field('Genre', input('genre', { type: 'text', maxLength: 30, placeholder: 'e.g. Drama' })),
-      field('Year', input('year', { type: 'number', min: 1900, max: 2100 })), field('Description', input('description', { type: 'text', maxLength: 400 })),
+      ratingField(item), field('Year', input('year', { type: 'number', min: 1900, max: 2100 })), field('Description', input('description', { type: 'text', maxLength: 400 })),
       el('h2', {}, `Episodes (${item.episodes.length})`), ...episodes,
       el('div', { class: 'ad-order' },
         el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { item.episodes.push(blankEpisode(item.episodes)); renderSeries(); } }, 'Add episode'),

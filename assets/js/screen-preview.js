@@ -1,4 +1,4 @@
-import { videoId } from './screen-catalogue.js?v=1';
+import { videoId } from './screen-catalogue.js?v=2';
 
 const hoverDelay = 700;
 const previewLifetime = 12_000;

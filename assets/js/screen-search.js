@@ -1,7 +1,8 @@
-import { findTitles, isNewRelease, searchEntries, searchFilters } from './screen-discovery.js?v=1';
+import { viewerState, visibleToProfile } from './screen-viewer-state.js';
+import { findTitles, isNewRelease, searchEntries, searchFilters } from './screen-discovery.js?v=2';
 import { searchHistory } from './screen-search-history.js?v=1';
-import { titleUrl } from './screen-catalogue.js?v=1';
-import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=1';
+import { titleUrl } from './screen-catalogue.js?v=2';
+import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=2';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -227,7 +228,8 @@ export function setupSearch(openPlaylist, isPlayerOpen) {
   return (source, config, catalogue) => {
     // If the page lost its feed, don't expose titles with an unknown hide state.
     state = { delayed: !source || source.videosDelayed || source.playlistsDelayed };
-    entries = source ? searchEntries(source, config, catalogue) : [];
+    entries = source ? searchEntries(source, config, catalogue).filter(entry =>
+      !viewerState.ageLimit || (entry.type !== 'playlist' && visibleToProfile(entry.item))) : [];
     videos = source?.videos ?? [];
     if (dialog.open) {
       renderFilters();

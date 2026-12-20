@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../workers/screen.js';
 import { cleanLibrary } from '../workers/viewer.js';
@@ -11,6 +12,7 @@ CREATE TABLE login_codes (email TEXT NOT NULL, requested_at INTEGER NOT NULL);`)
 const stmt = (sql, params = []) => ({
   bind: (...p) => stmt(sql, p),
   first: async () => db.prepare(sql).get(...params) ?? null,
+  all: async () => ({ results: db.prepare(sql).all(...params) }),
   run: async () => { db.prepare(sql).run(...params); return { success: true }; },
   _run: () => db.prepare(sql).run(...params)
 });
@@ -78,4 +80,123 @@ test('My List accepts series but playback history still requires a video', () =>
   const library = cleanLibrary({ saved: [series, invalid], history: [{ ...series, position: 20, duration: 60 }] });
   assert.deepEqual(library.saved.map(entry => entry.id), [series.id]);
   assert.deepEqual(library.history, []);
+});
+
+test('profile and ratings routes work before the idempotent additive migration is applied', async () => {
+  const { cookie } = await signIn('legacy@example.test');
+  const legacy = { saved: [{ id: 'abcdefghijk', field: 'videos', title: 'Legacy title' }], history: [] };
+  await call('/api/me/data', { method: 'PUT', cookie, body: { library: legacy } });
+  assert.deepEqual(await (await call('/api/me/profiles', { cookie })).json(), { available: false });
+  assert.deepEqual(await (await call('/api/me/ratings?id=abcdefghijk')).json(), { available: false });
+  const schema = await readFile(new URL('../migrations/0001_viewer_profiles_and_ratings.sql', import.meta.url), 'utf8');
+  db.exec(schema);
+  db.exec(schema);
+  const result = await (await call('/api/me/profiles', { cookie })).json();
+  assert.equal(result.active.id, 'default');
+  assert.equal(result.library.saved[0].title, 'Legacy title');
+  assert.ok(Number.isInteger(result.library.saved[0].updatedAt));
+  assert.equal((await (await call('/api/me/data', { cookie })).json()).library.saved[0].title, 'Legacy title');
+});
+
+const post = (route, cookie, body) => call(`/api/me/profiles/${route}`, { method: 'POST', cookie, body });
+const cookies = (owner, response) => [owner, ...(response.headers.getSetCookie?.() ?? []).map(value => value.split(';')[0])].join('; ');
+
+test('only four profiles fit, cross-account selection fails, and stale revisions cannot resurrect removals', async () => {
+  const { cookie } = await signIn('profiles@example.test');
+  const before = await (await call('/api/me/profiles', { cookie })).json();
+  assert.equal(before.profiles.length, 1);
+  const created = await Promise.all([1, 2, 3, 4].map(index => post('create', cookie, {
+    profileId: 'default', nickname: `Profile ${index}`, avatar: 'sun',
+  })));
+  assert.deepEqual(created.map(response => response.status).sort(), [200, 200, 200, 409]);
+  const current = await (await call('/api/me/profiles', { cookie })).json();
+  assert.equal(current.profiles.length, 4);
+  const other = await signIn('separate@example.test');
+  await call('/api/me/profiles', { cookie: other.cookie });
+  assert.equal((await post('activate', other.cookie, { profileId: 'default', id: current.profiles[1].id })).status, 404);
+  const save = body => call('/api/me/profiles/library', { method: 'PUT', cookie, body: { profileId: 'default', ...body } });
+  const entry = { id: 'abcdefghijk', title: 'A title', field: 'videos', updatedAt: Date.now() - 20 };
+  assert.equal((await save({ revision: 0, library: { saved: [entry] } })).status, 200);
+  const removed = { list: 'saved', id: entry.id, field: entry.field, updatedAt: Date.now() };
+  assert.equal((await save({ revision: 1, library: { removed: [removed] } })).status, 200);
+  assert.equal((await save({ revision: 1, library: { saved: [entry] } })).status, 409);
+  const merged = await (await save({ revision: 2, library: { saved: [entry] } })).json();
+  assert.deepEqual(merged.library.saved, []);
+  assert.equal(merged.library.removed.length, 1);
+  const switched = await post('activate', cookie, { profileId: 'default', id: current.profiles[1].id });
+  assert.equal(switched.status, 200);
+  const signed = cookies(cookie, switched);
+  assert.equal((await call('/api/me/profiles/library', { method: 'PUT', cookie: signed, body: {
+    profileId: 'default', revision: 3, library: { saved: [entry] },
+  } })).status, 409);
+  const target = await (await call('/api/me/profiles', { cookie: signed })).json();
+  assert.equal(target.active.id, current.profiles[1].id);
+  assert.deepEqual(target.library.saved, []);
+});
+
+test('PINs are salted, the fifth failure locks for fifteen minutes, and the email reset is single-use', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const { cookie } = await signIn('adult@example.test');
+  await call('/api/me/profiles', { cookie });
+  const fields = { profileId: 'default', nickname: 'Family viewer', ageLimit: 'UA 7+', avatar: 'moon', autoplay: false };
+  const edited = await post('edit', cookie, { ...fields, newPin: '1234' });
+  assert.equal(edited.status, 200);
+  const { active } = await edited.json();
+  assert.equal(active.locked, true);
+  assert.equal(active.autoplay, false);
+  assert.equal(Object.hasOwn(active, 'pin_hash'), false);
+  const pinRow = () => db.prepare(`SELECT pin_salt, pin_hash, pin_locked_until FROM viewer_profiles
+    WHERE user_id = (SELECT id FROM users WHERE email = 'adult@example.test') AND id = 'default'`).get();
+  const initial = pinRow();
+  assert.ok(initial.pin_salt.length >= 20);
+  assert.ok(initial.pin_hash.length >= 40);
+  assert.notEqual(initial.pin_hash, '1234');
+  for (let i = 0; i < 4; i++) assert.equal((await post('edit', cookie, { ...fields, pin: '0000' })).status, 403);
+  const locked = await post('edit', cookie, { ...fields, pin: '0000' });
+  assert.equal(locked.status, 429);
+  assert.equal(locked.headers.get('Retry-After'), '900');
+  assert.equal((await post('edit', cookie, { ...fields, pin: '1234' })).status, 429);
+  const lockMs = pinRow().pin_locked_until * 1000;
+  now = lockMs - 1000;
+  assert.equal((await post('edit', cookie, { ...fields, pin: '1234' })).status, 429);
+  now = lockMs;
+  assert.equal((await post('edit', cookie, { ...fields, pin: '1234' })).status, 200);
+  const sent = await post('reset/request', cookie, { profileId: 'default' });
+  assert.equal(sent.status, 200);
+  const { challenge } = await sent.json();
+  assert.equal(mails.at(-1).to[0], 'adult@example.test');
+  const code = mails.at(-1).subject.match(/(\d{8})/)[1];
+  assert.equal((await post('reset/verify', cookie, { profileId: 'default', challenge, code, newPin: '7654' })).status, 200);
+  assert.notEqual(pinRow().pin_salt, initial.pin_salt);
+  assert.notEqual(pinRow().pin_hash, initial.pin_hash);
+  assert.equal((await post('reset/verify', cookie, { profileId: 'default', challenge, code, newPin: '1111' })).status, 400);
+  assert.equal((await post('edit', cookie, { ...fields, pin: '1234' })).status, 403);
+  assert.equal((await post('edit', cookie, { ...fields, pin: '7654' })).status, 200);
+});
+
+test('votes are per account, expose only nonzero totals, rate-limit, and disappear on account deletion', async () => {
+  const original = env.ASSETS;
+  env.ASSETS = { fetch: request => Response.json(new URL(request.url).pathname.includes('catalogue') ?
+    { titles: [{ id: 'abcdefghijk', title: 'A film', rating: 'U' }] } : {}) };
+  try {
+    const owner = await signIn('voter@example.test');
+    const other = await signIn('other-voter@example.test');
+    const path = '/api/me/ratings?id=abcdefghijk';
+    await call('/api/me/profiles', { cookie: owner.cookie });
+    await call('/api/me/profiles', { cookie: other.cookie });
+    const vote = (cookie, value) => call(path, { method: 'POST', cookie, body: { vote: value } });
+    assert.equal((await vote(null, 1)).status, 401);
+    assert.deepEqual(await (await call(path)).json(), { available: true });
+    assert.equal((await call(path)).headers.get('Cache-Control'), 'public, max-age=60');
+    assert.deepEqual(await (await vote(owner.cookie, 1)).json(), { available: true, vote: 1, up: 1 });
+    assert.deepEqual(await (await vote(owner.cookie, 1)).json(), { available: true, vote: 1, up: 1 });
+    assert.deepEqual(await (await vote(other.cookie, -1)).json(), { available: true, vote: -1, up: 1, down: 1 });
+    assert.deepEqual(await (await vote(owner.cookie, -1)).json(), { available: true, vote: -1, down: 2 });
+    assert.deepEqual(await (await call(path + '&mine=1', { cookie: owner.cookie })).json(), { available: true, vote: -1 });
+    assert.equal((await call('/api/me/', { method: 'DELETE', cookie: other.cookie, body: {} })).status, 200);
+    assert.deepEqual(await (await call(path)).json(), { available: true, down: 1 });
+    for (let i = 0; i < 9; i++) assert.equal((await vote(owner.cookie, -1)).status, 200);
+    assert.equal((await vote(owner.cookie, 1)).status, 429);
+  } finally { env.ASSETS = original; }
 });

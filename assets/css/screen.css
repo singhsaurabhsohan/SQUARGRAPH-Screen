@@ -404,3 +404,35 @@
 @media (max-width: 460px) {
   .screen-discovery-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Viewer profiles, progress and ratings */
+.screen-account { max-height: min(92dvh, 760px); overflow: auto; width: min(calc(100% - 24px), 565px); }
+.screen-profiles { display: grid; gap: 10px; margin-block: 16px; }
+.screen-profiles h3, .screen-profiles h4, .screen-profiles p { margin: 0; }
+.screen-profiles p { font-size: 14px; }
+.screen-profile-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.screen-profile-choice {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-height: 44px; min-width: 0; padding: 6px 8px;
+  border: 1px solid #646269; border-radius: 8px; background: var(--screen-panel); color: inherit;
+  font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+}
+.screen-profile-choice[aria-current] { border-color: var(--screen-focus); }
+.screen-profile-choice small { color: var(--screen-focus); }
+.screen-profile-avatar { flex: none; color: var(--screen-focus); font-size: 18px; }
+.screen-profile-editor:not(:empty) { padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--screen-panel); }
+.screen-account-form select {
+  min-height: 44px; min-width: 0; max-width: 100%; padding: 6px 10px;
+  border: 1px solid #646269; border-radius: 7px; background: var(--paper); color: inherit; font: inherit;
+}
+.screen-account-form input[type="checkbox"] { width: 22px; min-height: 22px; margin: 5px; accent-color: var(--screen-accent); }
+.screen-varta-ratings, .screen-next-episode, .screen-share-action { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.screen-varta-ratings strong { margin-right: 5px; }
+.screen-varta-ratings button[aria-pressed="true"] { border-color: var(--screen-focus); color: var(--screen-focus); }
+.screen-varta-ratings button:disabled { opacity: 1; cursor: default; }
+.screen-next-episode { padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--screen-panel); }
+.screen-next-episode p { margin: 0; flex-basis: 100%; }
+.screen-next-episode > span { color: var(--screen-focus); font-weight: 700; }
+.screen-player-actions .screen-share-action .screen-button { padding-inline: 8px; }
+.screen-tile-actions.screen-progress-actions { flex-wrap: wrap; }
+.screen-progress-actions .screen-button { min-height: 34px; font-size: 12px; }
+[data-library-error]:empty, [data-title-ratings]:empty, [data-title-ratings]:has(> [hidden]) { display: none; }
