@@ -7,7 +7,7 @@ const defaultProfile = 'default';
 const avatars = ['sun', 'moon', 'star', 'leaf', 'wave', 'spark'];
 const pinPattern = /^\d{4,8}$/;
 const lockoutSeconds = 15 * 60;
-const pinIterations = 120_000;
+const pinIterations = 100_000;
 const encoder = new TextEncoder();
 const cookieOptions = 'Path=/; HttpOnly; Secure; SameSite=Strict';
 

@@ -41,4 +41,6 @@ To let any viewer receive codes you must verify a sending domain in Resend (Doma
 2. Verify the migration and then merge the approved Phase 3 pull request. The new Worker falls back to the old viewer library while the new schema is unavailable. Existing account libraries initialize the default profile on its first use.
 3. To roll back the application, revert the Phase 3 PR through the usual release workflow and retain the additive tables. The previous version reads its legacy viewer library, while newly created profiles and votes stay available for a later roll-forward.
 
+Verified the 100,000-iteration PBKDF2 setting with `wrangler dev --local` (workerd) and a local D1 fixture. The profile edit endpoint set a PIN, rejected an incorrect PIN, and accepted the correct PIN and saved the edit.
+
 Use owner-assigned India age ratings in the Series editor. A series rating applies to its episodes unless an episode or individual title has its own owner-assigned rating. A restricted profile treats unrated titles as restricted. For a standalone video, the catalogue's optional `titles[].rating` accepts `U`, `UA 7+`, `UA 13+`, `UA 16+`, and `A`.
