@@ -129,6 +129,9 @@ try {
   admin.on('pageerror', error => errors.push(error.message));
   await admin.route('**/api/admin/session', route => route.fulfill({ json: { ready: true, signedIn: true, role: 'owner', adminToolsReady: false } }));
   await admin.route('**/api/admin/config', route => route.fulfill({ json: { config: {} } }));
+  await admin.route('**/api/admin/analytics?*', route => route.fulfill({
+    status: 503, json: { error: 'Apply migration 0003 to enable VARTA analytics.' },
+  }));
   let submitted;
   await admin.route('**/api/admin/catalogue', route => {
     if (route.request().method() === 'PUT') {

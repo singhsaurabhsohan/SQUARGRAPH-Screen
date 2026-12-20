@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=7">
-  <script type="module" src="/admin/admin.js?v=6"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=8">
+  <script type="module" src="/admin/admin.js?v=7"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -53,8 +53,29 @@
           <h1>Overview</h1>
           <div id="stats" class="ad-stats"></div>
         </div>
+        <section class="ad-panel" id="analyticsPanel" aria-labelledby="analyticsHeading" hidden>
+          <div class="ad-analytics-header">
+            <h2 id="analyticsHeading">VARTA playback analytics</h2>
+            <div class="ad-analytics-period">
+              <label for="analyticsPeriod">Period</label>
+              <select id="analyticsPeriod">
+                <option value="7">Last 7 days</option>
+                <option value="30">Last 30 days</option>
+                <option value="90">Last 90 days</option>
+              </select>
+            </div>
+          </div>
+          <p id="analyticsStatus" class="ad-msg" role="status"></p>
+          <div id="analyticsStats" class="ad-stats"></div>
+          <ol id="analyticsTitles" class="ad-analytics-titles" aria-label="Top VARTA titles" hidden></ol>
+          <div class="ad-actions">
+            <button type="button" class="ad-btn ad-ghost" id="analyticsDownload" disabled>Download CSV</button>
+            <button type="button" class="ad-btn ad-ghost" id="analyticsRetry" hidden>Retry analytics</button>
+          </div>
+          <p id="analyticsDownloadStatus" class="ad-msg" role="status" hidden></p>
+        </section>
         <div class="ad-panel">
-          <h2>Top videos by views</h2>
+          <h2>Top videos by YouTube views</h2>
           <div id="topVideos" class="ad-list"></div>
         </div>
         <div class="ad-panel">

@@ -1,6 +1,6 @@
-import { library, trackPlayback } from './screen-library.js?v=3';
+import { library, trackPlayback } from './screen-library.js?v=4';
 import { catalogueResource, hiddenVideoIds, publishedSeries, titleEntries, vartaFeed } from './screen-catalogue.js?v=2';
-import { viewerReady } from './screen.js?v=21';
+import { viewerReady } from './screen.js?v=22';
 import { viewerState, visibleToProfile } from './screen-viewer-state.js';
 import { queueEpisode, shareAction, startAt } from './screen-playback.js';
 

@@ -1,5 +1,5 @@
 import { profileChanges } from './screen-profile-library.js';
-import { library } from './screen-library.js?v=3';
+import { library } from './screen-library.js?v=4';
 import { viewerState } from './screen-viewer-state.js';
 import { profilePanel } from './screen-profiles-ui.js';
 

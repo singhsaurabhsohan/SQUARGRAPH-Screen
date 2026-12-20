@@ -4,11 +4,11 @@ import { setupSearch } from './screen-search.js?v=2';
 import { isNewRelease } from './screen-discovery.js?v=2';
 import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=2';
 import { upcomingTeasers } from './screen-schedule.js?v=1';
-import { library, trackPlayback } from './screen-library.js?v=3';
+import { library, trackPlayback } from './screen-library.js?v=4';
 import { browseVideos, catalogueResource, hiddenVideoIds, playlistId, publishedSeries, titleEntries, titleUrl, vartaFeed, videoId, watchRanks } from './screen-catalogue.js?v=2';
 import { screenIcon } from './screen-icons.js';
 import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=5';
-import { setupViewer } from './viewer.js?v=4';
+import { setupViewer } from './viewer.js?v=5';
 
 const sections = [...document.querySelectorAll('[data-screen-channel]')];
 const profileSections = [...document.querySelectorAll('[data-screen-profile]')];
