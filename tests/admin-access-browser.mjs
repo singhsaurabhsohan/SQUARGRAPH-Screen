@@ -44,7 +44,7 @@ try {
   assert.equal(await hero.evaluate(element => element === document.activeElement), true);
   assert.equal(await hero.getAttribute('aria-selected'), 'true');
   assert.equal(await editor.getByLabel('Button text').first().isDisabled(), true);
-  assert.equal(await editor.getByRole('button', { name: 'Save changes' }).count(), 0);
+  assert.equal(await editor.getByRole('button', { name: 'Save draft' }).count(), 0);
   await editor.getByRole('tab', { name: 'Series', exact: true }).click();
   await editor.getByLabel('Series age rating').waitFor();
   assert.equal(await editor.getByLabel('Series age rating').isDisabled(), true);
@@ -61,7 +61,7 @@ try {
   await legacy.getByText(/Apply migration 0002/).waitFor();
   assert.equal(await legacy.getByRole('tab', { name: 'Editors', exact: true }).count(), 0);
   await legacy.getByRole('tab', { name: 'Hero slides' }).click();
-  assert.equal(await legacy.getByRole('button', { name: 'Save changes' }).isVisible(), true);
+  assert.equal(await legacy.getByRole('button', { name: 'Save draft' }).isVisible(), false);
   await legacy.close();
 
   const owner = await pageFor('owner');

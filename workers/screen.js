@@ -1,7 +1,8 @@
 import { handleYouTube } from './youtube.js';
-import { handleAdmin } from './admin.js';
+import { handleAdmin, handleAdminPreview } from './admin.js';
 import { handleViewer } from './viewer.js';
 import { analyticsCron, collectAnalytics, purgeAnalytics } from './analytics.js';
+import { purgeDrafts } from './admin-publishing.js';
 import { uploadFeed } from './analytics-catalogue.js';
 
 export default {
@@ -10,6 +11,7 @@ export default {
     const { pathname } = url;
     if (pathname === '/api/analytics/playback') return collectAnalytics(request, env, url);
     if (pathname.startsWith('/api/youtube/')) return handleYouTube(request, env);
+    if (pathname.startsWith('/admin/preview/')) return handleAdminPreview(request, env);
     if (pathname.startsWith('/api/admin/')) return handleAdmin(request, env, ctx);
     if (pathname.startsWith('/api/me/')) return handleViewer(request, env);
     if (pathname !== '/api/uploads' && pathname !== '/api/uploads/') {
@@ -23,6 +25,11 @@ export default {
     return Response.redirect(uploadFeed, 307);
   },
   async scheduled(controller, env) {
-    if (controller.cron === analyticsCron) await purgeAnalytics(env.VIEWERS, controller.scheduledTime);
+    if (controller.cron === analyticsCron) {
+      await Promise.all([
+        purgeAnalytics(env.VIEWERS, controller.scheduledTime),
+        purgeDrafts(env, Math.floor(controller.scheduledTime / 1000)),
+      ]);
+    }
   },
 };

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
 import worker from '../workers/screen.js';
 import { normaliseConfig, normaliseCatalogue } from '../workers/admin.js';
 
@@ -8,13 +10,48 @@ const env = { ADMIN_EMAIL: MAIL, ADMIN_SECRET: 'x'.repeat(40), GITHUB_TOKEN: 'gh
 const origin = 'https://watch.example.test';
 const calls = [];
 const files = new Map();
+const head = 'a'.repeat(40);
+const migrations = await Promise.all(['0002_admin_roles_and_audit.sql', '0004_drafts_and_publishing.sql'].map(name =>
+  readFile(new URL(`../migrations/${name}`, import.meta.url), 'utf8')));
+let db;
+function statement(sql, args = []) {
+  return {
+    bind: (...values) => statement(sql, values.map(value => value instanceof ArrayBuffer ? new Uint8Array(value) : value)),
+    async first() { return db.prepare(sql).get(...args) ?? null; },
+    async all() { return { results: db.prepare(sql).all(...args) }; },
+    async run() { return db.prepare(sql).run(...args); },
+    execute() {
+      const stmt = db.prepare(sql);
+      return stmt.columns().length ? { results: stmt.all(...args) } : { meta: stmt.run(...args), results: [] };
+    },
+  };
+}
+test.beforeEach(() => {
+  db = new DatabaseSync(':memory:');
+  for (const migration of migrations) db.exec(migration);
+  calls.length = 0;
+  files.clear();
+  env.VIEWERS = { prepare: statement, async batch(statements) {
+    db.exec('BEGIN');
+    try {
+      const results = statements.map(s => s.execute());
+      db.exec('COMMIT');
+      return results;
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+  } };
+});
+test.afterEach(() => db.close());
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
   calls.push([url, init.method || 'GET', init.body]);
   if (url.startsWith('https://api.resend.com')) return Response.json({ id: '1' });
+  if (url.endsWith('git/ref/heads/main')) return Response.json({ object: { sha: head } });
+  if (url.includes('git/commits/')) return Response.json({ tree: { sha: 'b'.repeat(40) } });
+  if (url.includes('git/trees/')) return Response.json({ truncated: false, tree: ['film', 'sample', 'a'].map(name => ({
+    path: 'assets/covers/' + name + '.webp', type: 'blob', mode: '100644', sha: 'c'.repeat(40),
+  })) });
   const m = url.match(/contents\/([^?]+)/);
   if (m && (init.method || 'GET') === 'GET') return files.has(m[1]) ? Response.json({ sha: 's1', content: btoa(files.get(m[1])), type: 'file' }) : Response.json({ message: 'Not Found' }, { status: 404 });
-  if (m && init.method === 'PUT') { files.set(m[1], atob(JSON.parse(init.body).content)); return Response.json({ ok: 1 }); }
   return Response.json({ message: 'Not Found' }, { status: 404 });
 };
 const call = (path, { method = 'GET', body, cookie, headers = {} } = {}) => worker.fetch(new Request(origin + path, {
@@ -26,6 +63,11 @@ async function signIn() {
   const code = sent.subject.match(/(\d{8})/)[1];
   const res = await call('/api/admin/verify', { method: 'POST', body: { challenge, code } });
   return { res, cookie: (res.headers.get('Set-Cookie') || '').split(';')[0], challenge, code };
+}
+
+async function save(route, cookie, content) {
+  const { revision, base } = await (await call('/api/admin/drafts', { cookie })).json();
+  return call('/api/admin/' + route, { method: 'PUT', cookie, body: { revision, base, content } });
 }
 
 test('sends a code only to the allowed address and signs in with it', async () => {
@@ -49,19 +91,18 @@ test('settings need sign-in and a same-origin request', async () => {
   assert.equal(bad.status, 403);
 });
 
-test('saving validates and commits settings; covers must be webp', async () => {
+test('settings are validated and saved privately as drafts', async () => {
   const { cookie } = await signIn();
-  const saved = await call('/api/admin/config', { method: 'PUT', cookie, body: { mode: 'manual', interval: 99, slides: [{ title: 'A', link: 'https://example.com/x', cover: '/assets/covers/a.webp' }], overrides: { abcdefghijk: { hidden: true } } } });
+  const saved = await save('config', cookie, { mode: 'manual', interval: 99,
+    slides: [{ title: 'A', link: 'https://example.com/x', cover: '/assets/covers/a.webp' }],
+    overrides: { abcdefghijk: { hidden: true } } });
   assert.equal(saved.status, 200);
-  const stored = JSON.parse(files.get('assets/data/covers.json'));
-  assert.equal(stored.interval, 30);
-  assert.equal(stored.slides[0].enabled, true);
-  assert.equal((await call('/api/admin/config', { method: 'PUT', cookie, body: { slides: [{ title: 'A', link: 'javascript:alert(1)' }] } })).status, 400);
-  assert.equal((await call('/api/admin/config', { method: 'PUT', cookie, body: { slides: [{ title: 'A', cover: 'https://evil/x.webp' }] } })).status, 400);
-  assert.equal((await call('/api/admin/covers', { method: 'POST', cookie, body: { name: 'x', data: btoa('not an image') } })).status, 400);
-  const webp = btoa('RIFF\0\0\0\0WEBPVP8 ');
-  const up = await call('/api/admin/covers', { method: 'POST', cookie, body: { name: 'My Cover', data: webp } });
-  assert.match((await up.json()).path, /^\/assets\/covers\/my-cover-[a-z0-9]+\.webp$/);
+  const { config } = await saved.json();
+  assert.equal(config.interval, 30);
+  assert.equal(config.slides[0].enabled, true);
+  assert.equal(files.has('assets/data/covers.json'), false);
+  assert.equal((await save('config', cookie, { slides: [{ title: 'A', link: 'javascript:alert(1)' }] })).status, 400);
+  assert.equal((await save('config', cookie, { slides: [{ title: 'A', cover: 'https://evil/x.webp' }] })).status, 400);
 });
 
 test('tampered or expired sessions are refused', async () => {
@@ -107,9 +148,10 @@ test('catalogue is validated: ids, duplicates, episode clamps', () => {
 test('catalogue endpoint saves for a signed-in admin only', async () => {
   assert.equal((await call('/api/admin/catalogue')).status, 401);
   const { cookie } = await signIn();
-  const res = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: { series: [{ title: 'Show', episodes: [{ video: 'abcdefghijk' }] }] } });
+  const res = await save('catalogue', cookie, { series: [{ title: 'Show', episodes: [{ video: 'abcdefghijk' }] }] });
   assert.equal(res.status, 200);
-  assert.equal(JSON.parse(files.get('assets/data/catalogue.json')).series[0].id, 'show');
+  assert.equal((await res.json()).catalogue.series[0].id, 'show');
+  assert.equal(files.has('assets/data/catalogue.json'), false);
 });
 
 test('catalogue metadata survives an admin save, reload and older series-only clients', async () => {
@@ -117,17 +159,17 @@ test('catalogue metadata survives an admin save, reload and older series-only cl
   const metadata = { title: 'Film', id: 'abcdefghijk', genre: 'Drama', year: 2020, duration: 95,
     tags: ['History', ' history ', 'Cold War'], trailer: 'zyxwvutsrqp', cover: '/assets/covers/film.webp' };
   const input = { titles: [metadata], series: [{ ...metadata, id: 'show', episodes: [{ video: metadata.id }] }] };
-  const write = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: input });
+  const write = await save('catalogue', cookie, input);
   assert.equal(write.status, 200);
   const { catalogue } = await write.json();
   assert.deepEqual(catalogue.titles[0].tags, ['history', 'cold war']);
   assert.equal(catalogue.series[0].trailer, metadata.trailer);
   assert.equal(catalogue.titles[0].duration, 95);
-  assert.deepEqual(JSON.parse(files.get('assets/data/catalogue.json')), catalogue);
+  assert.equal(files.has('assets/data/catalogue.json'), false);
 
-  const reload = await call('/api/admin/catalogue', { cookie });
+  const reload = await call('/api/admin/drafts', { cookie });
   assert.deepEqual((await reload.json()).catalogue, catalogue);
-  const seriesOnly = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: { series: catalogue.series } });
+  const seriesOnly = await save('catalogue', cookie, { series: catalogue.series });
   assert.deepEqual((await seriesOnly.json()).catalogue, catalogue);
   for (const invalid of [
     { titles: [{ ...metadata, trailer: 'https://www.youtube.com/watch?v=zyxwvutsrqp' }] },
@@ -135,7 +177,7 @@ test('catalogue metadata survives an admin save, reload and older series-only cl
     { series: [{ ...input.series[0], trailer: '<iframe>' }] },
     { titles: [metadata, metadata] },
   ]) {
-    assert.equal((await call('/api/admin/catalogue', { method: 'PUT', cookie, body: invalid })).status, 400);
+    assert.equal((await save('catalogue', cookie, invalid)).status, 400);
   }
   assert.equal(normaliseCatalogue({ titles: [{ ...metadata, duration: -1 }] }).titles[0].duration, undefined);
 });
@@ -146,13 +188,13 @@ test('scheduled public teasers survive round-trip and series-only admin saves', 
     title: 'Teaser fixture', releaseAt: '2029-08-04T10:30:00+05:30',
     description: 'Fixture description', cover: '/assets/covers/sample.webp',
   }];
-  const write = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: {
+  const write = await save('catalogue', cookie, {
     series: [], titles: [], upcoming: [...upcoming, { title: 'Invalid', releaseAt: '2029-02-29T10:00Z' }],
-  } });
+  });
   assert.equal(write.status, 200);
   assert.deepEqual((await write.json()).catalogue.upcoming, upcoming);
-  const seriesOnly = await call('/api/admin/catalogue', { method: 'PUT', cookie, body: { series: [{ title: 'Series fixture' }] } });
+  const seriesOnly = await save('catalogue', cookie, { series: [{ title: 'Series fixture' }] });
   assert.deepEqual((await seriesOnly.json()).catalogue.upcoming, upcoming);
-  const reload = await call('/api/admin/catalogue', { cookie });
+  const reload = await call('/api/admin/drafts', { cookie });
   assert.deepEqual((await reload.json()).catalogue.upcoming, upcoming);
 });

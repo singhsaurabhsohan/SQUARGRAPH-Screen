@@ -127,16 +127,18 @@ try {
   const admin = await setup(adminContext, avatar);
   const errors = [];
   admin.on('pageerror', error => errors.push(error.message));
-  await admin.route('**/api/admin/session', route => route.fulfill({ json: { ready: true, signedIn: true, role: 'owner', adminToolsReady: false } }));
+  await admin.route('**/api/admin/session', route => route.fulfill({ json: { ready: true, signedIn: true, role: 'owner', adminToolsReady: true, publishingReady: true } }));
   await admin.route('**/api/admin/config', route => route.fulfill({ json: { config: {} } }));
   await admin.route('**/api/admin/analytics?*', route => route.fulfill({
     status: 503, json: { error: 'Apply migration 0003 to enable VARTA analytics.' },
   }));
+  const fixture = { revision: null, live: 'a'.repeat(40), base: 'a'.repeat(40), config: {}, catalogue, staged: [], removals: [] };
+  await admin.route('**/api/admin/drafts', route => route.fulfill({ json: fixture }));
   let submitted;
   await admin.route('**/api/admin/catalogue', route => {
     if (route.request().method() === 'PUT') {
-      submitted = route.request().postDataJSON();
-      return route.fulfill({ json: { ok: true, catalogue: submitted } });
+      submitted = route.request().postDataJSON().content;
+      return route.fulfill({ json: { ...fixture, revision: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', catalogue: submitted } });
     }
     return route.fulfill({ json: { catalogue } });
   });
@@ -150,8 +152,8 @@ try {
     ['', 'U', 'UA 7+', 'UA 13+', 'UA 16+', 'A']);
   await fields.first().selectOption('UA 13+');
   await fields.nth(1).selectOption('UA 16+');
-  await admin.getByRole('button', { name: 'Save changes' }).click();
-  await admin.getByText('Saved. The site rebuilds', { exact: false }).waitFor();
+  await admin.getByRole('button', { name: 'Save draft' }).click();
+  await admin.getByText('Series draft saved', { exact: false }).waitFor();
   assert.equal(submitted.series[0].rating, 'UA 13+');
   assert.equal(submitted.series[0].episodes[0].rating, 'UA 16+');
   assert.deepEqual(errors, []);

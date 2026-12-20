@@ -1,6 +1,6 @@
 import { library, trackPlayback } from './screen-library.js?v=4';
-import { catalogueResource, hiddenVideoIds, publishedSeries, titleEntries, vartaFeed } from './screen-catalogue.js?v=2';
-import { viewerReady } from './screen.js?v=22';
+import { catalogueResource, draftPreview, previewCover, previewUrl, hiddenVideoIds, publishedSeries, titleEntries, vartaFeed } from './screen-catalogue.js?v=3';
+import { viewerReady } from './screen.js?v=23';
 import { viewerState, visibleToProfile } from './screen-viewer-state.js';
 import { queueEpisode, shareAction, startAt } from './screen-playback.js';
 
@@ -26,7 +26,7 @@ const fallbackArtwork = '/assets/images/screen-hero.webp';
 
 const label = ep => `S${ep.season} E${ep.number}`;
 const watchedAt = ep => library.position({ id: ep.video, title: ep.title });
-const localCover = value => typeof value === 'string' && /^\/assets\/covers\/[\w.-]+\.webp$/.test(value) ? value : '';
+const localCover = value => previewCover(value) || (typeof value === 'string' && /^\/assets\/covers\/[\w.-]+\.webp$/.test(value) ? value : '');
 const episodeCover = episode => localCover(artwork[episode.video]?.cover) || `https://i.ytimg.com/vi/${episode.video}/hqdefault.jpg`;
 
 function setImage(image, source) {
@@ -116,12 +116,11 @@ function play(ep, scroll, time = null) {
     button.addEventListener('click', () => play(next, false));
     bar.append(button);
   }
-  const link = new URL('/series/', location.origin);
-  link.search = new URLSearchParams({ s: series.id, e: ep.video });
-  bar.append(shareAction(link, 'Share from current time', () => stop?.playhead(), ep.duration));
+  const link = new URL(previewUrl('/series/', new URLSearchParams({ s: series.id, e: ep.video })), location.origin);
+  if (!draftPreview) bar.append(shareAction(link, 'Share from current time', () => stop?.playhead(), ep.duration));
   stage.replaceChildren(frame, bar);
   stage.hidden = false;
-  stop = trackPlayback(frame, { id: ep.video, title: ep.title, channel: 'VARTA' }, () => {
+  if (!draftPreview) stop = trackPlayback(frame, { id: ep.video, title: ep.title, channel: 'VARTA' }, () => {
     renderEpisodes();
     if (next && viewerState.autoplay && !document.hidden) cancelNext = queueEpisode(stage, next, () => play(next, false));
   });
@@ -148,6 +147,7 @@ function show(data) {
   const time = startAt(params.get('t'), target?.duration);
   $('[data-series-play-label]').textContent = time === null && resume && target === resume ? `Resume ${label(resume)}` : 'Play';
   $('[data-series-play]').addEventListener('click', () => target && play(target, true, time));
+  if (draftPreview) $('[data-series-share]').hidden = true;
   $('[data-series-share]').addEventListener('click', async () => {
     const status = $('[data-series-status]');
     const link = new URL(location.href);

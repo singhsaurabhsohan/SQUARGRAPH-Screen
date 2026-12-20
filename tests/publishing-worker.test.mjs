@@ -1,0 +1,336 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
+import worker from '../workers/screen.js';
+import { sign } from '../workers/admin.js';
+import { editorId } from '../workers/admin-access.js';
+import { moveLiveRef } from '../workers/admin-github.js';
+
+const origin = 'https://watch.example.test';
+const initial = 'a'.repeat(40);
+const owner = 'owner@example.test';
+const phase2 = await readFile(new URL('../migrations/0002_admin_roles_and_audit.sql', import.meta.url), 'utf8');
+const phase4 = await readFile(new URL('../migrations/0004_drafts_and_publishing.sql', import.meta.url), 'utf8');
+const fixtureWebp = Uint8Array.from(Buffer.from('524946460400000057454250', 'hex'));
+const now = 1_800_000_000;
+
+function fixture(t) {
+  const db = new DatabaseSync(':memory:');
+  db.exec(phase2);
+  db.exec(phase4);
+  db.exec(phase4);
+  t.after(() => db.close());
+  t.mock.method(Date, 'now', () => now * 1000);
+  const h = {
+    head: initial, atRef: [], commits: new Map(), trees: new Map(), blobs: new Map(), gitMutations: [],
+    failPush: false, denyCommit: false,
+    config: { version: 2, mode: 'auto' },
+    catalogue: { version: 1, series: [], titles: [{ id: 'abcdefghijk', title: 'Original' }], upcoming: [] },
+  };
+  function statement(sql, params = []) {
+    return {
+      bind: (...values) => statement(sql, values.map(value => value instanceof ArrayBuffer ? new Uint8Array(value) : value)),
+      async first() { return db.prepare(sql).get(...params) ?? null; },
+      async all() { return { results: db.prepare(sql).all(...params) }; },
+      async run() { return db.prepare(sql).run(...params); },
+      execute() {
+        const stmt = db.prepare(sql);
+        return stmt.columns().length ? { results: stmt.all(...params) } : { meta: stmt.run(...params), results: [] };
+      },
+    };
+  }
+  const env = {
+    ADMIN_EMAIL: owner, ADMIN_SECRET: 'test-admin-secret-'.repeat(3), GITHUB_TOKEN: 'test-github', RESEND_API_KEY: 'test-mail',
+    VIEWERS: { prepare: statement, async batch(stmts) {
+      db.exec('BEGIN');
+      try {
+        const results = stmts.map(s => s.execute());
+        db.exec('COMMIT');
+        return results;
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
+    } },
+    ASSETS: { async fetch() {
+      return new Response('<!doctype html><html><head><script type="module" src="/assets/js/screen.js"></script></head><body></body></html>');
+    } },
+  };
+  const makeSha = (body, prefix) => createHash('sha256').update(prefix).update(JSON.stringify(body)).digest('hex').slice(0, 40);
+  t.mock.method(globalThis, 'fetch', async (input, init = {}) => {
+    const url = new URL(input);
+    const path = url.pathname.replace('/repos/singhsaurabhsohan/SQUARGRAPH-Screen/', '');
+    if (url.hostname === 'github.com') {
+      const command = Buffer.from(init.body).toString().split('\0')[0];
+      const [expected, next, ref] = command.slice(4).split(' ');
+      assert.deepEqual([expected, ref], [h.head, 'refs/heads/main']);
+      h.atRef.push(next);
+      if (h.failPush) {
+        h.failPush = false;
+        throw new Error('Timed out before the branch moved');
+      }
+      h.head = next;
+      return new Response('000eunpack ok\n0017ok refs/heads/main\n0000');
+    }
+    const body = init.body ? JSON.parse(init.body) : null;
+    if (init.method === 'POST') h.gitMutations.push([path, body]);
+    if (path === 'git/ref/heads/main') return Response.json({ object: { sha: h.head } });
+    if (path.startsWith('contents/assets/data/')) {
+      const file = path.endsWith('covers.json') ? h.config : h.catalogue;
+      return Response.json({ content: Buffer.from(JSON.stringify(file)).toString('base64') });
+    }
+    if (path === 'contents/assets/covers') return Response.json([]);
+    if (path.startsWith('git/commits/')) {
+      const sha = path.split('/').at(-1);
+      const commit = h.commits.get(sha);
+      const parents = commit?.parents?.map(sha => ({ sha })) ?? [];
+      return Response.json({ tree: { sha: commit?.tree ?? 'b'.repeat(40) }, parents });
+    }
+    if (path.startsWith('git/trees/')) return Response.json({ tree: h.trees.get(path.split('/').at(-1)) ?? [
+      { path: 'assets/data/covers.json', mode: '100644', type: 'blob', sha: 'c'.repeat(40) },
+      { path: 'assets/data/catalogue.json', mode: '100644', type: 'blob', sha: 'd'.repeat(40) },
+      { path: 'unrelated.txt', mode: '100644', type: 'blob', sha: 'a'.repeat(40) },
+    ], truncated: false });
+    if (path.startsWith('git/blobs/')) {
+      const sha = path.split('/').at(-1);
+      return Response.json({ ...h.blobs.get(sha), size: fixtureWebp.byteLength });
+    }
+    if (path === 'git/blobs') {
+      const sha = makeSha(body, 'e');
+      h.blobs.set(sha, body);
+      return Response.json({ sha });
+    }
+    if (path === 'git/trees') {
+      const sha = makeSha(body, 'f');
+      h.trees.set(sha, body.tree.filter(file => file.sha));
+      return Response.json({ sha });
+    }
+    if (path === 'git/commits') {
+      if (h.denyCommit) return Response.json({}, { status: 403 });
+      const sha = makeSha(body, '1');
+      h.commits.set(sha, body);
+      return Response.json({ sha });
+    }
+    if (path.startsWith('compare/')) return Response.json({ status: 'diverged' });
+    throw new Error('Unexpected GitHub operation: ' + path);
+  });
+  async function cookie(email = owner, n = 'one', g = 'owner') {
+    return '__Host-varta_admin=' + await sign(env.ADMIN_SECRET, { s: 'admin', e: email, n, g, x: now + 3600 });
+  }
+  const call = (path, auth, method = 'GET', body, type = 'application/json') => worker.fetch(new Request(origin + path, {
+    method, headers: { Origin: origin, ...(auth ? { Cookie: auth } : {}), 'Content-Type': type },
+    body: body === undefined ? undefined : type === 'application/json' ? JSON.stringify(body) : body,
+  }), env);
+  const api = (path, ...args) => call('/api/admin/' + path, ...args);
+  const save = (auth, content, draft = { revision: null, base: initial }, path = 'config') =>
+    api(path, auth, 'PUT', { revision: draft.revision, base: draft.base, content });
+  const preview = (id, auth) => call('/admin/preview/?revision=' + id, auth);
+  return { db, env, h, cookie, api, save, preview };
+}
+
+test('drafts share published validation, preserve older catalogue fields, and preview only escaped exact content', async t => {
+  const f = fixture(t);
+  const auth = await f.cookie();
+  assert.equal((await f.save(auth, { announcement: { link: 'javascript:alert(1)' } })).status, 400);
+  const unsafe = '</script><script>alert("unsafe")</script>';
+  const config = { mode: 'manual', slides: [{ title: unsafe, link: 'abcdefghijk' }] };
+  const saved = await f.save(auth, config);
+  assert.equal(saved.status, 200);
+  const draft = await saved.json();
+  assert.equal((await f.save(auth, config)).status, 409);
+  const catalogue = await (await f.save(auth, { series: [{ id: 'one', title: unsafe }] }, draft, 'catalogue')).json();
+  assert.equal(catalogue.catalogue.titles[0].title, 'Original');
+  assert.equal((await f.api('config', auth)).status, 200);
+  assert.equal((await (await f.api('config', auth)).json()).config.mode, 'auto');
+  assert.equal(f.h.gitMutations.length, 0);
+
+  assert.equal((await f.preview(catalogue.revision)).status, 401);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: catalogue.revision })).status, 409);
+  const preview = await f.preview(catalogue.revision, auth);
+  assert.equal(preview.status, 200);
+  assert.match(preview.headers.get('X-Robots-Tag'), /noindex/);
+  assert.match(preview.headers.get('Cache-Control'), /no-store/);
+  const html = await preview.text();
+  assert.ok(!html.includes(unsafe));
+  const payload = /id="varta-draft-preview">(.*?)<\/script>/s.exec(html)[1];
+  assert.equal(JSON.parse(payload).config.slides[0].title, unsafe);
+  assert.equal((await f.api('drafts/approve', await f.cookie(owner, 'two'), 'POST', { revision: catalogue.revision })).status, 409);
+  f.db.prepare('UPDATE admin_preview_receipts SET expires_at = ?').run(now);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: catalogue.revision })).status, 409);
+  await f.preview(catalogue.revision, auth);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: catalogue.revision })).status, 200);
+  const stored = f.db.prepare('SELECT session,digest,expires_at FROM admin_preview_receipts').get();
+  assert.equal(stored.expires_at, now + 86400);
+  assert.match(stored.digest, /^[a-f0-9]{64}$/);
+  assert.ok(!auth.includes(stored.session));
+  assert.deepEqual(f.db.prepare('SELECT action FROM admin_audit ORDER BY id').all().map(row => row.action),
+    ['draft.save', 'draft.save', 'draft.approve']);
+});
+
+test('staged WebP is private, protected when approved, and published in the same commit after retry', async t => {
+  const f = fixture(t);
+  const auth = await f.cookie();
+  const editor = 'editor@example.test';
+  f.db.prepare('INSERT INTO admin_editors VALUES (?, ?, ?, ?)').run(await editorId(f.env, editor), 'masked', 'editor-grant', now);
+  const editorCookie = await f.cookie(editor, 'id', 'editor-grant');
+  assert.equal((await f.api('drafts', editorCookie)).status, 403);
+  assert.equal((await f.api('covers', auth, 'POST', Buffer.from('<svg>'), 'image/webp')).status, 400);
+  assert.equal((await f.api('covers', auth, 'POST', new Uint8Array(1048577), 'image/webp')).status, 413);
+  assert.equal((await f.api('covers', editorCookie, 'POST', fixtureWebp, 'image/webp')).status, 403);
+  const upload = await f.api('covers', auth, 'POST', fixtureWebp, 'image/webp');
+  assert.equal(upload.status, 201);
+  const { path } = await upload.json();
+  const privatePath = 'staged-artwork/' + path.split('/').at(-1);
+  assert.equal((await f.api(privatePath)).status, 401);
+  assert.equal((await f.api(privatePath, editorCookie)).status, 403);
+  const image = await f.api(privatePath, auth);
+  assert.equal(image.headers.get('Content-Type'), 'image/webp');
+  assert.equal(image.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), fixtureWebp);
+  const draft = await (await f.save(auth, { slides: [{ title: 'Install cover', cover: path, link: 'abcdefghijk' }], mode: 'manual' })).json();
+  assert.equal((await f.preview(draft.revision, editorCookie)).status, 403);
+  const preview = await f.preview(draft.revision, auth);
+  assert.match(await preview.text(), /\/api\/admin\/staged-artwork\/draft-/);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 200);
+
+  f.db.prepare('UPDATE admin_staged_artwork SET expires_at = ?').run(now);
+  await worker.scheduled({ cron: '30 18 * * *', scheduledTime: now * 1000 }, f.env);
+  assert.equal((await f.api(privatePath, auth)).status, 200);
+
+  f.h.failPush = true;
+  assert.equal((await f.api('drafts/publish', auth, 'POST', { revision: draft.revision })).status, 503);
+  const prepared = f.db.prepare('SELECT prepared FROM admin_publications').get().prepared;
+  assert.ok(prepared);
+  assert.equal(f.h.head, initial);
+  const retry = await f.api('drafts/publish', auth, 'POST', { revision: draft.revision });
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), { commit: prepared });
+  assert.equal(f.h.head, prepared);
+  assert.deepEqual(f.h.atRef, [prepared, prepared]);
+  assert.equal(f.h.gitMutations.filter(([path]) => path === 'git/commits').length, 1);
+  assert.equal((await f.api('drafts/publish', auth, 'POST', { revision: draft.revision })).status, 200);
+  const files = f.h.gitMutations.find(([path]) => path === 'git/trees')[1].tree.map(file => file.path);
+  assert.deepEqual(files, [path.slice(1), 'assets/data/catalogue.json', 'assets/data/covers.json']);
+  assert.equal(f.db.prepare("SELECT outcome FROM admin_audit WHERE action = 'draft.publish'").get().outcome, 'completed');
+  const restoreStatus = await (await f.api('drafts', auth)).json();
+  assert.equal(restoreStatus.recovery, initial);
+  assert.equal((await f.api('drafts/recover', auth, 'POST', { target: initial, base: prepared })).status, 409);
+  const recovery = await f.api('drafts/recover', auth, 'POST', {
+    target: initial, base: prepared, confirmation: 'Restore previous live version',
+  });
+  assert.equal(recovery.status, 200);
+  assert.notEqual((await recovery.json()).commit, prepared);
+  assert.ok(f.h.gitMutations.filter(([path]) => path === 'git/trees').at(-1)[1].tree.some(file =>
+    file.path === path.slice(1) && file.sha === null));
+});
+
+test('expiry purges unapproved drafts, and GitHub permission errors preserve approval', async t => {
+  const f = fixture(t);
+  const auth = await f.cookie();
+  const staged = await (await f.api('covers', auth, 'POST', fixtureWebp, 'image/webp')).json();
+  f.db.prepare('UPDATE admin_staged_artwork SET expires_at = ?').run(now);
+  const draft = await (await f.save(auth, { announcement: { text: 'Valid' } })).json();
+  f.db.prepare('UPDATE admin_draft_revisions SET created_at = ?').run(now - 90 * 86400);
+  await worker.scheduled({ cron: '30 18 * * *', scheduledTime: now * 1000 }, f.env);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM admin_draft_revisions').get().n, 0);
+  assert.equal((await f.api('staged-artwork/' + staged.path.split('/').at(-1), auth)).status, 404);
+  assert.equal((await f.preview(draft.revision, auth)).status, 404);
+  const saved = await (await f.save(auth, { announcement: { text: 'New' } })).json();
+  await f.preview(saved.revision, auth);
+  await f.api('drafts/approve', auth, 'POST', { revision: saved.revision });
+  f.h.denyCommit = true;
+  const denied = await f.api('drafts/publish', auth, 'POST', { revision: saved.revision });
+  assert.equal(denied.status, 502);
+  assert.match((await denied.json()).error, /Contents read\/write/);
+  assert.equal(f.h.head, initial);
+  assert.equal((await (await f.api('drafts', auth)).json()).approved, true);
+});
+
+test('Git receive-pack rejects a concurrent ref change under its ref lock', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'varta-ref-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, 'repo'));
+  const repo = join(dir, 'repo');
+  const git = (args, input) => {
+    const result = spawnSync('git', args, { cwd: repo, input,
+      env: { ...process.env, GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'test@example.test',
+        GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'test@example.test' } });
+    assert.equal(result.status, 0, result.stderr.toString());
+    return result.stdout;
+  };
+  git(['init', '--bare', '--quiet']);
+  const tree = git(['mktree'], '').toString().trim();
+  const commit = (message, base) => git(['commit-tree', tree, '-m', message, ...(base ? ['-p', base] : [])]).toString().trim();
+  const base = commit('base');
+  const next = commit('next', base);
+  const rival = commit('rival', base);
+  const read = () => git(['rev-parse', 'refs/heads/main']).toString().trim();
+  git(['update-ref', 'refs/heads/main', base]);
+  let race = true;
+  t.mock.method(globalThis, 'fetch', async (input, init = {}) => {
+    const url = new URL(input);
+    if (url.hostname === 'github.com') {
+      if (race) git(['update-ref', 'refs/heads/main', rival, base]);
+      return new Response(git(['receive-pack', '--stateless-rpc', '.'], Buffer.from(init.body)));
+    }
+    return Response.json(url.pathname.includes('/git/ref/') ? { object: { sha: read() } } : { parents: [{ sha: base }] });
+  });
+  assert.equal(await moveLiveRef({ GITHUB_TOKEN: 'fixture' }, base, next), false);
+  assert.equal(read(), rival);
+  race = false;
+  git(['update-ref', 'refs/heads/main', base, rival]);
+  assert.equal(await moveLiveRef({ GITHUB_TOKEN: 'fixture' }, base, next), true);
+  assert.equal(read(), next);
+});
+
+test('a saved edit needs a new preview, and the revision cap evicts superseded unapproved drafts', async t => {
+  const f = fixture(t);
+  const auth = await f.cookie();
+  const original = await (await f.save(auth, { slides: [{ title: 'Original revision' }] })).json();
+  await f.preview(original.revision, auth);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: original.revision })).status, 200);
+  let draft = await (await f.save(auth, { slides: [{ title: 'Updated revision' }] }, original)).json();
+  assert.equal((await f.api('drafts/publish', auth, 'POST', { revision: original.revision })).status, 409);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 409);
+  const insert = f.db.prepare(`INSERT INTO admin_draft_revisions (id, base, digest, content, created_at)
+    VALUES (?, ?, 'fixture', '{}', ?)`);
+  for (let i = 0; i < 48; i++) insert.run(`superseded-${i}`, initial, i);
+  const response = await f.save(auth, { slides: [{ title: 'Latest revision' }] }, draft);
+  assert.equal(response.status, 200);
+  draft = await response.json();
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM admin_draft_revisions').get().n, 50);
+  assert.equal(f.db.prepare('SELECT current_draft FROM admin_publishing_state').get().current_draft, draft.revision);
+  assert.equal(f.db.prepare("SELECT id FROM admin_draft_revisions WHERE id = 'superseded-0'").get(), undefined);
+  assert.throws(() => f.db.prepare('UPDATE admin_draft_revisions SET content = ? WHERE id = ?')
+    .run('a'.repeat(524289), draft.revision), /CHECK/);
+});
+
+test('normal restore saves a draft and its preview privately serves artwork from the pinned historical tree', async t => {
+  const f = fixture(t);
+  const auth = await f.cookie();
+  const historical = '9'.repeat(40);
+  const tree = '8'.repeat(40);
+  const blob = '7'.repeat(40);
+  const cover = 'assets/covers/old.webp';
+  f.h.commits.set(historical, { tree, parents: [initial] });
+  f.h.trees.set(tree, [{ type: 'blob', mode: '100644', path: cover, sha: blob }]);
+  f.h.blobs.set(blob, { content: Buffer.from(fixtureWebp).toString('base64'), encoding: 'base64' });
+  f.h.config = { version: 2, mode: 'manual', slides: [{ title: 'Earlier hero', cover: '/' + cover }] };
+  const response = await f.api('drafts/restore', auth, 'POST', { revision: null, base: initial, target: historical });
+  assert.equal(response.status, 200);
+  const draft = await response.json();
+  assert.deepEqual(draft.archived, ['/' + cover]);
+  assert.equal(f.h.head, initial);
+  assert.equal(f.h.gitMutations.length, 0);
+  const imagePath = 'archived-artwork/' + draft.revision + '/old.webp';
+  assert.equal((await f.api(imagePath)).status, 401);
+  assert.equal((await f.api(imagePath, auth)).headers.get('Content-Type'), 'image/webp');
+  assert.match(await (await f.preview(draft.revision, auth)).text(), /archived-artwork\//);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 200);
+  assert.equal((await f.api('drafts/publish', auth, 'POST', { revision: draft.revision })).status, 200);
+  const entries = f.h.gitMutations.find(([path]) => path === 'git/trees')[1].tree;
+  assert.equal(entries.find(entry => entry.path === cover).sha, blob);
+  assert.equal(f.db.prepare("SELECT outcome FROM admin_audit WHERE action = 'draft.restore'").get().outcome, 'completed');
+});

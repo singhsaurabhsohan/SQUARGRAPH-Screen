@@ -1,6 +1,6 @@
 # Admin setup (watch.squargraph.com/admin/)
 
-Sign-in is by a one-time 8-digit code emailed to the configured Owner or a listed Editor. Settings are saved by the site's worker straight to this repository, so nobody types a GitHub token in the browser.
+Sign-in is by a one-time 8-digit code emailed to the configured Owner or a listed Editor. The Owner saves settings to a private draft and publishes an approved revision to GitHub through the Worker.
 
 ## One-time setup in Cloudflare (Workers & Pages > axischronicle > Settings > Variables and Secrets)
 
@@ -65,3 +65,14 @@ Audit records retain masked emails, purpose-keyed HMAC identifiers, timestamps, 
 4. To roll back, revert the collector and Overview changes, retain the additive schema, and keep the scheduled cleanup handler and cron active until the last analytics rows expire. Remove the cron and the analytics rate-limit binding when the retention period is complete.
 
 Analytics uses the existing free services. The ingestion limit is 6,500 accepted batches per IST day across the site, or up to 19,500 D1 row writes. Each title gets at most 750 batches per day so one title cannot consume the shared budget. The collector discards excess updates without retrying. The Worker also limits requests in memory per visitor and title, and applies a coarse location-level ceiling when the rate-limit binding is available. Playback continues during quota or feed outages.
+
+### Phase 4 PR 3a release order
+
+1. Apply `migrations/0004_drafts_and_publishing.sql` before merging. Run `wrangler d1 execute varta-viewers --remote --file migrations/0004_drafts_and_publishing.sql` manually. The SQL is additive and idempotent. The dashboard permits live reads and shows a publishing setup message before this migration.
+2. Save a draft, open its private preview, and approve the revision in the same Owner session. The server records a keyed session identifier and revision content hash for 24 hours. Each edit requires a new preview and approval. **Publish now** sends the approved settings, catalogue and artwork in one commit. The new commit must be a direct child of the previewed live commit. If main changes, rebase and review the complete draft again before approving it.
+3. **Restore as draft** opens a historical version for review. **Restore previous live version** is the emergency action in Publishing. It requires confirmation and creates a new commit that restores the managed settings, catalogue and cover files from the previous live version. GitHub publication and the live site build are separate steps.
+4. For rollback, retain the additive D1 tables and the retention cleanup until outstanding records expire. Keep direct publishing disabled if reverting to a version of the dashboard that predates drafts. To recover already-published content, use a separately reviewed repository revert of the publication commit.
+
+The existing `GITHUB_TOKEN` must be scoped to `singhsaurabhsohan/SQUARGRAPH-Screen` with **Contents: Read and write** on a fine-grained token. Git Data API ref, tree, blob and commit reads need Contents read. Creating blobs, trees and commits and pushing the branch need Contents write. The Git smart HTTPS push supplies the expected old branch SHA and a commit whose sole parent is that SHA. Main branch rules must permit the token's GitHub identity to push. These calls do not need Pull requests or Workflows access. If GitHub refuses access, the dashboard shows a token or branch permission error and retains the draft and prepared commit for retry.
+
+An exact preview uses draft content and staged artwork. It continues to display the public YouTube feed for automatic sections. Staging accepts WebP up to 1 MiB per image and 10 MiB across at most 50 staged images. Each draft can include up to 12 artwork additions and 12 removals to fit the Worker subrequest budget. The daily retention run at midnight IST purges expired receipts, drafts older than 90 days that lack active approval, and unreferenced staged artwork after 30 days. Approved revisions keep their staged artwork until approval is cleared or publication completes. The newest revisions are kept within the 50-revision, 512 KiB-per-revision cap. PR 3a reuses the existing analytics cron for draft housekeeping.

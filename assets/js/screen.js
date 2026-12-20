@@ -1,11 +1,11 @@
 import { viewerState, visibleToProfile } from './screen-viewer-state.js';
 import { shareAction, startAt } from './screen-playback.js';
-import { setupSearch } from './screen-search.js?v=2';
+import { setupSearch } from './screen-search.js?v=3';
 import { isNewRelease } from './screen-discovery.js?v=2';
 import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=2';
 import { upcomingTeasers } from './screen-schedule.js?v=1';
 import { library, trackPlayback } from './screen-library.js?v=4';
-import { browseVideos, catalogueResource, hiddenVideoIds, playlistId, publishedSeries, titleEntries, titleUrl, vartaFeed, videoId, watchRanks } from './screen-catalogue.js?v=2';
+import { browseVideos, catalogueResource, draftPreview, previewCover, hiddenVideoIds, playlistId, publishedSeries, titleEntries, titleUrl, vartaFeed, videoId, watchRanks } from './screen-catalogue.js?v=3';
 import { screenIcon } from './screen-icons.js';
 import { createYouTubeControl, setupYouTubeAccount } from './screen-youtube.js?v=5';
 import { setupViewer } from './viewer.js?v=5';
@@ -70,6 +70,7 @@ export function saveButton(item, field, label = '') {
   const button = iconButton('bookmark', `My List: ${item.title}`);
   button.classList.add('screen-save-button');
   if (label) button.append(document.createTextNode(label));
+  if (draftPreview) { button.hidden = true; return button; }
   button.dataset.saveKey = `${field}:${item.id}`;
   updateSaveButton(button, library.has(item, field));
   button.addEventListener('click', () => updateSaveButton(button, library.toggle(item, field)));
@@ -142,7 +143,7 @@ export function showPlayer(item, type, source, trigger, start = null) {
   if (!trailer) actions.append(saveButton(item, type));
   const sourceLink = externalLink('Open on YouTube', source, 'screen-button screen-button--outline', 'youtube');
   if (isVideo && !trailer) {
-    const likes = createYouTubeControl('video', item.id, sourceLink);
+    const likes = draftPreview ? sourceLink : createYouTubeControl('video', item.id, sourceLink);
     likes.setAttribute('data-player-youtube', '');
     actions.append(likes);
     const next = nextVideo(item.id);
@@ -152,7 +153,7 @@ export function showPlayer(item, type, source, trigger, start = null) {
       actions.append(button);
     }
   } else actions.append(sourceLink);
-  if (!trailer) {
+  if (!trailer && !draftPreview) {
     const url = isVideo ? titleUrl(item.id) : `/?playlist=${item.id}`;
     actions.append(shareAction(url, 'Share'));
     if (isVideo) actions.append(shareAction(url, 'Share from current time', () => stopTracking?.playhead(), publicTitles.get(item.id)?.duration));
@@ -160,7 +161,7 @@ export function showPlayer(item, type, source, trigger, start = null) {
   player.replaceChildren(header, embed, actions);
   if (!player.open) player.showModal();
   else close.focus();
-  if (isVideo && !trailer) stopTracking = trackPlayback(embed, item);
+  if (isVideo && !trailer && !draftPreview) stopTracking = trackPlayback(embed, item);
 }
 
 function renderCard(item, type, headingTag) {
@@ -292,7 +293,7 @@ function youtubeIdFrom(value) {
 }
 
 function localCover(value) {
-  return typeof value === 'string' && /^\/assets\/covers\/[\w.-]+$/.test(value) ? value : '';
+  return previewCover(value) || (typeof value === 'string' && /^\/assets\/covers\/[\w.-]+$/.test(value) ? value : '');
 }
 
 function coverSources(item) {
@@ -712,7 +713,7 @@ function showSharedTitle(channels) {
 for (const section of profileSections) {
   const subscription = section.querySelector('[data-subscribe-channel]');
   const fallback = subscription?.querySelector('a');
-  if (fallback) subscription.replaceChildren(createYouTubeControl('channel', section.dataset.youtubeChannel, fallback));
+  if (fallback && !draftPreview) subscription.replaceChildren(createYouTubeControl('channel', section.dataset.youtubeChannel, fallback));
 }
 const header = document.querySelector('.screen-header');
 if (header) {
@@ -720,8 +721,8 @@ if (header) {
   window.addEventListener('scroll', updateHeader, { passive: true });
   updateHeader();
 }
-setupLibrary();
-export const viewerReady = setupViewer();
+if (!draftPreview) setupLibrary();
+export const viewerReady = draftPreview ? Promise.resolve() : setupViewer();
 document.addEventListener('screen-library-error', event => {
   const status = document.querySelector('[data-library-error]');
   if (status) status.textContent = event.detail;
