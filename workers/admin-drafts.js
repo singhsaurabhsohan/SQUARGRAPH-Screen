@@ -1,6 +1,7 @@
 import { auditEntry, pruneAudit, writeAudit } from './admin-access.js';
 import { CATALOGUE_PATH, CONFIG_PATH, gitSha, liveHead, liveJson, managedTree } from './admin-github.js';
 import { localCover, normaliseCatalogue, normaliseConfig } from './admin-content.js';
+import { pendingSchedule, schedulerReady } from './admin-schedule-store.js';
 
 const day = 86400;
 const maxDrafts = 50;
@@ -132,6 +133,10 @@ export async function saveDraft(env, actor, input, mutate, action = 'draft.save'
   const now = nowSeconds();
   const record = await auditEntry(env, actor, action, { kind: 'draft', value: id }, 'completed');
 
+  // A queued revision keeps its approval and its artwork when editing continues.
+  const preserveSchedule = await schedulerReady(db)
+    ? ` AND NOT EXISTS (SELECT 1 FROM admin_scheduled_publications WHERE revision = admin_draft_revisions.id AND ${pendingSchedule})`
+    : '';
   const statements = [
     db.prepare(`DELETE FROM admin_draft_revisions WHERE id = (
       SELECT id FROM admin_draft_revisions WHERE id IS NOT ? AND approved_at IS NULL
@@ -153,7 +158,8 @@ export async function saveDraft(env, actor, input, mutate, action = 'draft.save'
     db.prepare(`INSERT INTO admin_draft_artwork (revision, path) SELECT ?, value FROM json_each(?)
       WHERE EXISTS (SELECT 1 FROM admin_draft_revisions WHERE id = ?)`)
       .bind(id, JSON.stringify(next.artwork.map(art => art.path)), id),
-    db.prepare('UPDATE admin_draft_revisions SET approved_at = NULL WHERE id = ? AND EXISTS (SELECT 1 FROM admin_draft_revisions WHERE id = ?)')
+    db.prepare(`UPDATE admin_draft_revisions SET approved_at = NULL WHERE id = ?
+      AND EXISTS (SELECT 1 FROM admin_draft_revisions WHERE id = ?)${preserveSchedule}`)
       .bind(current.current_draft, id),
     db.prepare('UPDATE admin_publishing_state SET current_draft = ? WHERE singleton = 1 AND EXISTS (SELECT 1 FROM admin_draft_revisions WHERE id = ?)')
       .bind(id, id),

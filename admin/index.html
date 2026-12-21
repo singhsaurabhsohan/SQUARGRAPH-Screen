@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=9">
-  <script type="module" src="/admin/admin.js?v=8"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=10">
+  <script type="module" src="/admin/admin.js?v=9"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -181,6 +181,25 @@
           </div>
           <p class="ad-msg" id="publishVersion"></p>
         </section>
+
+        <section class="ad-panel ad-tool-section" id="schedulePanel" aria-labelledby="scheduleHeading">
+          <h2 id="scheduleHeading">Scheduled publishing</h2>
+          <p class="ad-msg" id="scheduleStatus" role="status"></p>
+          <p class="ad-msg" id="scheduleSetup" hidden>Apply migration 0005 to enable scheduled publishing.</p>
+          <div id="scheduleControls" class="ad-form" hidden>
+            <label class="ad-check"><input id="schedulePause" type="checkbox"> Pause scheduled publishing</label>
+            <p class="ad-msg" id="scheduleHelp"></p>
+            <form class="ad-form" id="scheduleForm" hidden>
+              <label for="scheduleTime">Publish time in IST</label>
+              <input id="scheduleTime" name="scheduleTime" type="datetime-local" required aria-describedby="scheduleUtc">
+              <p id="scheduleUtc" class="ad-msg" aria-live="polite"></p>
+              <button id="scheduleSubmit" class="ad-btn" type="submit">Schedule approved revision</button>
+            </form>
+            <ul id="scheduleItems" class="ad-tool-list" aria-label="Publishing schedule and history"></ul>
+            <button id="scheduleCancel" class="ad-btn ad-ghost" type="button" hidden>Cancel pending schedule</button>
+          </div>
+        </section>
+
         <section class="ad-panel ad-tool-section" id="recoveryPanel" aria-labelledby="restoreHeading" hidden>
           <h2 id="restoreHeading">Live recovery</h2>
           <p id="restoreVersions" class="ad-msg"></p>

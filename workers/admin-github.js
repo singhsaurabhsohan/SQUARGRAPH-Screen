@@ -82,3 +82,23 @@ export async function moveLiveRef(env, base, next) {
     throw error;
   }
 }
+
+export async function managedFingerprint(env, commit) {
+  const tree = async sha => {
+    if (!sha) return [];
+    const result = await gh(env, `git/trees/${sha}`);
+    if (result.truncated || !Array.isArray(result.tree)) throw new Error('GitHub returned an incomplete tree.');
+    return result.tree;
+  };
+  const find = (items, path) => items.find(item => item.path === path);
+  const root = await tree(await gitTree(env, commit));
+  const directory = (items, path) => {
+    const item = find(items, path);
+    return item?.type === 'tree' ? item.sha : null;
+  };
+  const assets = await tree(directory(root, 'assets'));
+  const data = await tree(directory(assets, 'data'));
+  return JSON.stringify([
+    find(data, 'covers.json'), find(data, 'catalogue.json'), find(assets, 'covers'),
+  ].map(item => item ? [item.mode, item.type, item.sha] : null));
+}

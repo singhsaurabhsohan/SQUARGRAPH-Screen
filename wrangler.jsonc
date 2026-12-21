@@ -2,10 +2,11 @@
   "name": "axischronicle",
   "main": "workers/screen.js",
   "compatibility_date": "2026-06-03",
+  "compatibility_flags": ["nodejs_compat"],
   "keep_vars": true,
   "previews": {},
   "triggers": {
-    "crons": ["30 18 * * *"]
+    "crons": ["*/5 * * * *"]
   },
   "ratelimits": [
     { "name": "ANALYTICS_FLOOD", "namespace_id": "42010", "simple": { "limit": 180, "period": 60 } }

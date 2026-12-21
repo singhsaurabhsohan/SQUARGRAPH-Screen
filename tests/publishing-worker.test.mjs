@@ -6,25 +6,35 @@ import { createHash } from 'node:crypto';
 import worker from '../workers/screen.js';
 import { sign } from '../workers/admin.js';
 import { editorId } from '../workers/admin-access.js';
+import { publishingCron, runDueSchedule, sendScheduleEmail } from '../workers/admin-scheduling.js';
+import { fromIst, scheduledTime } from '../assets/js/admin-schedule-time.js';
+import { encodeArtwork } from '../workers/admin-release.js';
 
 const origin = 'https://watch.example.test';
 const initial = 'a'.repeat(40);
 const owner = 'owner@example.test';
 const phase2 = await readFile(new URL('../migrations/0002_admin_roles_and_audit.sql', import.meta.url), 'utf8');
 const phase4 = await readFile(new URL('../migrations/0004_drafts_and_publishing.sql', import.meta.url), 'utf8');
+const phase5 = await readFile(new URL('../migrations/0005_scheduled_publishing.sql', import.meta.url), 'utf8');
 const fixtureWebp = Uint8Array.from(Buffer.from('524946460400000057454250', 'hex'));
 const now = 1_800_000_000;
 
-function fixture(t) {
+function fixture(t, scheduled = false) {
   const db = new DatabaseSync(':memory:');
   db.exec(phase2);
   db.exec(phase4);
   db.exec(phase4);
+  if (scheduled) {
+    db.exec(phase5);
+    db.exec(phase5);
+  }
   t.after(() => db.close());
-  t.mock.method(Date, 'now', () => now * 1000);
+  let clock = now;
+  t.mock.method(Date, 'now', () => clock * 1000);
   const h = {
     head: initial, atRef: [], commits: new Map(), trees: new Map(), blobs: new Map(), gitMutations: [],
     failPush: false, lostPatchResponse: false, rejectPatch: false, moveBeforePatch: false, denyCommit: false,
+    mails: [], mailCodes: [], beforePatch: null,
     config: { version: 2, mode: 'auto' },
     catalogue: { version: 1, series: [], titles: [{ id: 'abcdefghijk', title: 'Original' }], upcoming: [] },
   };
@@ -58,6 +68,12 @@ function fixture(t) {
   t.mock.method(globalThis, 'fetch', async (input, init = {}) => {
     const url = new URL(input);
     const path = url.pathname.replace('/repos/singhsaurabhsohan/SQUARGRAPH-Screen/', '');
+    if (url.hostname === 'api.resend.com') {
+      h.mails.push({ body: JSON.parse(init.body), key: init.headers['Idempotency-Key'] });
+      const job = db.prepare("SELECT email_status, email_attempts FROM admin_scheduled_publications WHERE email_status = 'pending'").get();
+      assert.ok(job?.email_attempts, 'email must be recorded as pending before sending');
+      return Response.json({}, { status: h.mailCodes.shift() ?? 200 });
+    }
     assert.equal(url.hostname, 'api.github.com');
     const body = init.body ? JSON.parse(init.body) : null;
     if (path === 'git/refs/heads/main' && init.method === 'PATCH') {
@@ -65,6 +81,7 @@ function fixture(t) {
       assert.deepEqual(body, { sha: next, force: false });
       assert.deepEqual(h.commits.get(next).parents, [h.head]);
       h.atRef.push(next);
+      await h.beforePatch?.();
       if (h.failPush) {
         h.failPush = false;
         throw new Error('Timed out before the branch moved');
@@ -132,7 +149,7 @@ function fixture(t) {
   const save = (auth, content, draft = { revision: null, base: initial }, path = 'config') =>
     api(path, auth, 'PUT', { revision: draft.revision, base: draft.base, content });
   const preview = (id, auth) => call('/admin/preview/?revision=' + id, auth);
-  return { db, env, h, cookie, api, save, preview };
+  return { db, env, h, cookie, api, save, preview, advance: seconds => { clock += seconds; } };
 }
 
 test('drafts share published validation, preserve older catalogue fields, and preview only escaped exact content', async t => {
@@ -357,4 +374,160 @@ test('normal restore saves a draft and its preview privately serves artwork from
   const entries = f.h.gitMutations.find(([path]) => path === 'git/trees')[1].tree;
   assert.equal(entries.find(entry => entry.path === cover).sha, blob);
   assert.equal(f.db.prepare("SELECT outcome FROM admin_audit WHERE action = 'draft.restore'").get().outcome, 'completed');
+});
+
+function managedFixture(f, head, { config = '1'.repeat(40), catalogue = '2'.repeat(40), covers = '3'.repeat(40) } = {}) {
+  const file = (path, sha, type = 'blob') => ({ path, sha, type, mode: type === 'tree' ? '040000' : '100644' });
+  const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 40);
+  const tree = hash('root' + head);
+  const assets = hash('assets' + head);
+  const data = hash('data' + head);
+  f.h.commits.set(head, { tree, parents: [] });
+  f.h.trees.set(tree, [file('assets', assets, 'tree'), file('README.md', head)]);
+  f.h.trees.set(assets, [file('covers', covers, 'tree'), file('data', data, 'tree')]);
+  f.h.trees.set(data, [file('covers.json', config), file('catalogue.json', catalogue), file('unmanaged.json', head)]);
+  return tree;
+}
+
+async function approvedSchedule(f) {
+  managedFixture(f, initial);
+  const auth = await f.cookie();
+  const saved = await f.save(auth, { announcement: { text: 'Scheduled release' } });
+  assert.equal(saved.status, 200);
+  const draft = await saved.json();
+  assert.equal((await f.preview(draft.revision, auth)).status, 200);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 200);
+  const response = await f.api('drafts/schedule', auth, 'POST', { revision: draft.revision, dueAt: now + 600 });
+  assert.equal(response.status, 200, await response.clone().text());
+  const { pending } = await response.json();
+  return { auth, draft, pending };
+}
+
+test('scheduled publish accepts an unrelated commit and builds on that head with managed paths only', async t => {
+  const f = fixture(t, true);
+  const { auth, draft } = await approvedSchedule(f);
+  const unrelated = '8'.repeat(40);
+  const tree = managedFixture(f, unrelated);
+  f.h.head = unrelated;
+
+  // Continuing to edit does not replace or revoke the scheduled revision.
+  assert.equal((await f.save(auth, { announcement: { text: 'Separate working draft' } }, draft)).status, 200);
+  assert.ok(f.db.prepare('SELECT approved_at FROM admin_draft_revisions WHERE id = ?').get(draft.revision).approved_at);
+  f.advance(600);
+  assert.equal(await runDueSchedule(f.env), true);
+  const commit = f.h.gitMutations.find(([path]) => path === 'git/commits')[1];
+  assert.deepEqual(commit.parents, [unrelated]);
+  const change = f.h.gitMutations.find(([path]) => path === 'git/trees')[1];
+  assert.equal(change.base_tree, tree);
+  assert.deepEqual(change.tree.map(item => item.path), ['assets/data/catalogue.json', 'assets/data/covers.json']);
+  assert.equal(f.h.atRef.length, 1);
+  assert.equal((await (await f.api('drafts/schedule', auth)).json()).history[0].status, 'published');
+  assert.equal(f.db.prepare("SELECT actor_mask FROM admin_audit WHERE action = 'schedule.published'").get().actor_mask, 'System');
+  assert.equal(f.h.mails.length, 0);
+});
+
+for (const managedChange of [{ catalogue: '4'.repeat(40) }, { covers: '5'.repeat(40) }]) {
+  test(`a changed managed ${Object.keys(managedChange)[0]} needs review and creates no commit`, async t => {
+    const f = fixture(t, true);
+    const { auth, draft } = await approvedSchedule(f);
+    f.h.head = '8'.repeat(40);
+    managedFixture(f, f.h.head, managedChange);
+    f.advance(600);
+    assert.equal(await runDueSchedule(f.env), true);
+    const { history } = await (await f.api('drafts/schedule', auth)).json();
+    assert.deepEqual([history[0].status, history[0].emailStatus], ['needs_review', 'pending']);
+    assert.equal(f.h.gitMutations.length, 0);
+    assert.equal(f.db.prepare('SELECT approved_at FROM admin_draft_revisions WHERE id = ?').get(draft.revision).approved_at, null);
+    assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM admin_preview_receipts').get().n, 0);
+    assert.equal(f.db.prepare("SELECT actor_mask FROM admin_audit WHERE action = 'schedule.needs_review'").get().actor_mask, 'System');
+
+    f.h.mailCodes.push(500, 503, 200);
+    await Promise.all([sendScheduleEmail(f.env), sendScheduleEmail(f.env)]);
+    assert.equal(f.h.mails.length, 1);
+    f.advance(300);
+    await sendScheduleEmail(f.env);
+    f.advance(300);
+    await sendScheduleEmail(f.env);
+    f.advance(300);
+    await sendScheduleEmail(f.env);
+    assert.equal(f.h.mails.length, 3);
+    assert.ok(f.h.mails[0].key);
+    assert.equal(new Set(f.h.mails.map(mail => mail.key)).size, 1);
+    assert.deepEqual(f.h.mails[0].body.to, [owner]);
+    const notification = await (await f.api('drafts/schedule', auth)).json();
+    assert.deepEqual([notification.history[0].emailStatus, notification.history[0].emailAttempts], ['sent', 3]);
+  });
+}
+
+test('pause preserves the queue, Editors have no schedule controls, and only cancellation re-enables immediate publish', async t => {
+  const f = fixture(t, true);
+  const { auth, draft, pending } = await approvedSchedule(f);
+  const editor = 'editor@example.test';
+  f.db.prepare('INSERT INTO admin_editors VALUES (?, ?, ?, ?)').run(await editorId(f.env, editor), 'masked', 'editor-grant', now);
+  const editorCookie = await f.cookie(editor, 'editor', 'editor-grant');
+  assert.equal((await f.api('drafts/schedule', editorCookie)).status, 403);
+  assert.equal((await f.api('drafts/schedule/pause', editorCookie, 'POST', { paused: true })).status, 403);
+  assert.equal((await f.api('drafts/schedule', auth, 'POST', { revision: draft.revision, dueAt: now + 900 })).status, 409);
+  assert.equal((await f.api('drafts/publish', auth, 'POST', { revision: draft.revision })).status, 409);
+  assert.equal((await f.api('drafts/schedule/pause', auth, 'POST', { paused: true })).status, 200);
+  f.advance(900);
+  assert.equal(await runDueSchedule(f.env), false);
+  const status = await (await f.api('drafts/schedule', auth)).json();
+  assert.equal(status.paused, true);
+  assert.equal(status.pending.id, pending.id);
+  assert.equal((await f.api('drafts/schedule/cancel', auth, 'POST', { id: pending.id })).status, 200);
+  assert.equal((await f.api('drafts/publish', auth, 'POST', { revision: draft.revision })).status, 200);
+});
+
+test('overlapping cron runs share one due claim and reconcile a lost ref response', async t => {
+  const f = fixture(t, true);
+  await approvedSchedule(f);
+  f.advance(600);
+  let entered;
+  let unblock;
+  const enteredPatch = new Promise(resolve => { entered = resolve; });
+  const blocked = new Promise(resolve => { unblock = resolve; });
+  f.h.beforePatch = async () => { entered(); await blocked; };
+  f.h.lostPatchResponse = true;
+  const run = () => worker.scheduled({ cron: publishingCron, scheduledTime: Date.now() }, f.env);
+  const first = run();
+  const enteredInTime = await Promise.race([enteredPatch.then(() => true), first.then(() => false)]);
+  assert.equal(enteredInTime, true);
+  try { await run(); } finally { unblock(); }
+  await first;
+  assert.equal(f.h.atRef.length, 1);
+  f.advance(300);
+  await run();
+  assert.equal(f.h.atRef.length, 1);
+  assert.equal(f.h.gitMutations.filter(([path]) => path === 'git/commits').length, 1);
+  assert.equal(f.db.prepare('SELECT status FROM admin_scheduled_publications').get().status, 'published');
+  assert.equal(f.h.mails.length, 0);
+});
+
+test('IST boundaries and native artwork encoding', () => {
+  assert.equal(fromIst('2026-12-20T00:00'), Date.parse('2026-12-19T18:30:00Z') / 1000);
+  assert.equal(fromIst('2027-02-29T00:00'), null);
+  assert.equal(scheduledTime(now + 599, now), null);
+  assert.equal(scheduledTime(now + 600, now), now + 600);
+  assert.equal(scheduledTime(now + 60 * 86400, now), now + 60 * 86400);
+  assert.equal(scheduledTime(now + 60 * 86400 + 1, now), null);
+  assert.equal(encodeArtwork(fixtureWebp.buffer), Buffer.from(fixtureWebp).toString('base64'));
+});
+
+test('failure email stops after three attempts and remains visible in Publishing', async t => {
+  const f = fixture(t, true);
+  const { auth } = await approvedSchedule(f);
+  f.h.head = '8'.repeat(40);
+  managedFixture(f, f.h.head, { config: '4'.repeat(40) });
+  f.advance(600);
+  await runDueSchedule(f.env);
+  f.h.mailCodes.push(503, 503, 503, 200);
+  for (let i = 0; i < 4; i++) {
+    await sendScheduleEmail(f.env);
+    f.advance(300);
+  }
+  const { history } = await (await f.api('drafts/schedule', auth)).json();
+  assert.deepEqual([history[0].emailStatus, history[0].emailAttempts], ['failed', 3]);
+  assert.equal(f.h.mails.length, 3);
+  assert.equal(new Set(f.h.mails.map(mail => mail.key)).size, 1);
 });
