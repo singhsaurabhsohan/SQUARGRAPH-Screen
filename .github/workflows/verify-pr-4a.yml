@@ -88,12 +88,20 @@ jobs:
             await page.evaluate(() => document.fonts.ready);
             await page.screenshot({path:'screenshots/'+name+'-'+width+'.png',fullPage:true});
             const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-            if (scrollWidth !== width) layoutFailures.push({ name,width,scrollWidth });
+            if (scrollWidth !== width) {
+              const overflowing = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => {
+                const box = el.getBoundingClientRect();
+                return box.width > 0 && box.right > innerWidth && getComputedStyle(el).position !== 'fixed';
+              }).slice(0,25).map(el => [el.tagName,el.id,el.className,Math.round(el.getBoundingClientRect().right)]));
+              layoutFailures.push({ name,width,scrollWidth,overflowing });
+            }
             await page.evaluate(axe);
             const violations = await page.evaluate(() => window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));
             if (violations.violations.length || errors.length) layoutFailures.push({name,width,errors,
               axe:violations.violations.map(x=>({id:x.id,nodes:x.nodes.map(n=>n.target)}))});
-            if (layoutFailures.length) console.log('BROWSER_LAYOUT_FAILURES', JSON.stringify(layoutFailures.at(-1)));
+            if (layoutFailures.at(-1)?.name === name && layoutFailures.at(-1)?.width === width) {
+              console.log('BROWSER_LAYOUT_FAILURES', JSON.stringify(layoutFailures.at(-1)));
+            }
             console.log('RESPONSIVE_CHECK',name,width);
           }
           try {
@@ -151,7 +159,11 @@ jobs:
               const {context,page,errors} = await setup(1440,{reducedMotion:'no-preference',hasTouch:variant==='touch'});
               if (variant==='data-saver') await page.addInitScript(() => Object.defineProperty(navigator,'connection',{value:{saveData:true}}));
               if (variant==='parental-guard') {
-                await page.addInitScript(() => localStorage.setItem('varta-profile-guard-v1','U'));
+                await page.route('**/api/me/session', route => route.fulfill({json:{available:true,signedIn:true,email:'viewer@example.test'}}));
+                await page.route('**/api/me/profiles', route => route.fulfill({json:{
+                  available:true, active:{id:'fixture',nickname:'Viewer',ageLimit:'U',autoplay:false},
+                  library:{saved:[],history:[],watched:[]},revision:0
+                }}));
                 await page.route('**/assets/data/catalogue.json', route => route.fulfill({json:{
                   ...catalogue, titles:[{id:video.id,title:video.title,rating:'U'},{id:second.id,title:second.title,rating:'A'}]
                 }}));
