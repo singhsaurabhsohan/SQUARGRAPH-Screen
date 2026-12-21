@@ -7,6 +7,8 @@ import { analyticsCron, analyticsDay, csvCell } from '../workers/analytics.js';
 import { sign } from '../workers/admin.js';
 import { editorId } from '../workers/admin-access.js';
 
+import { publishingCron } from '../workers/admin-scheduling.js';
+
 const origin = 'https://watch.example.test';
 const cutoff = Date.parse('2026-12-19T18:30:00Z') / 1000;
 const day = analyticsDay(cutoff);
@@ -207,7 +209,7 @@ test('scheduled cleanup uses the IST start of day, retaining 90 days and the cur
   const f = fixture(t);
   assert.equal(analyticsDay(cutoff - 1), day - 1);
   const config = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
-  assert.ok(config.triggers.crons.includes(analyticsCron));
+  assert.deepEqual(config.triggers.crons, [publishingCron]);
   for (const date of [day - 91, day - 90, day - 89, day]) f.insert.run(date, first, 1, 1);
   await worker.scheduled({ cron: '0 0 * * *', scheduledTime: cutoff * 1000 }, f.env);
   assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM analytics_daily').get().n, 4);

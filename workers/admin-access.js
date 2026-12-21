@@ -1,6 +1,7 @@
 const encoder = new TextEncoder();
 const emailPattern = /^[^\s@]{1,64}@[^\s@.]+(?:\.[^\s@.]+)+$/;
 const ninetyDays = 90 * 86400;
+export const scheduledActor = 'scheduler@system.invalid';
 
 export function normaliseEmail(value) {
   const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -70,7 +71,7 @@ export async function auditEntry(env, actor, action, target, outcome) {
   ]);
   return [
     now, auditExpiry(action, now), action, outcome,
-    maskEmail(actor), actorHash, target?.mask ?? (target?.kind === 'email' ? maskEmail(target.value) : null), targetHash,
+    actor === scheduledActor ? 'System' : maskEmail(actor), actorHash, target?.mask ?? (target?.kind === 'email' ? maskEmail(target.value) : null), targetHash,
   ];
 }
 

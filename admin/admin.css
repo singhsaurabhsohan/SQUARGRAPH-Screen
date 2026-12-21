@@ -109,3 +109,5 @@ select { min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); bor
 .ad-danger { background: #ff907f; color: var(--on); }
 #app[data-role="editor"] :is(.ad-order, .ad-cover-actions, #addSeries, #libUploadBtn, #libUpload, #bar) { display: none; }
 #app:has(#open-publishing[hidden]) :is(.ad-order,.ad-cover-actions,#addSeries,#libUploadBtn,#bar) { display: none !important; }
+#scheduleTime { width: 100%; min-width: 0; max-width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px; color: inherit; font: inherit; }
+#scheduleItems:empty { display: none; }

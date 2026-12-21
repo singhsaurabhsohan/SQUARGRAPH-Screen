@@ -5,6 +5,7 @@ import {
   draftStatus, digest, nowSeconds, problem, publishingReady, revision, saveDraft, snapshot, stageArtwork, stagePath,
 } from './admin-drafts.js';
 import { publish } from './admin-release.js';
+import { scheduleStatus, updateSchedule } from './admin-scheduling.js';
 
 export { publishingReady, purgeDrafts } from './admin-drafts.js';
 
@@ -135,6 +136,10 @@ async function removeArtwork(env, active, input) {
 export async function handlePublishing(request, env, active, route, url) {
   try {
     if (!await publishingReady(env) || !active.ready) return json({ error: 'Apply migration 0004 to enable draft publishing.' }, 503);
+    if (request.method === 'GET' && route === 'drafts/schedule') return json(await scheduleStatus(env.VIEWERS));
+    if (request.method === 'POST' && (route === 'drafts/schedule/pause' || route === 'drafts/schedule/cancel')) {
+      return json(await updateSchedule(env, active.email, route.slice('drafts/'.length), await inputJson(request)));
+    }
     if (!env.GITHUB_TOKEN) return json({ error: 'Configure GITHUB_TOKEN with repository Contents read and write.' }, 503);
     if (request.method === 'GET') {
       if (route === 'drafts') return json(await draftStatus(env));
@@ -162,6 +167,9 @@ export async function handlePublishing(request, env, active, route, url) {
     }
     if (request.method === 'POST' && route.startsWith('drafts/')) {
       const input = await inputJson(request);
+      if (route === 'drafts/schedule') {
+        return json(await updateSchedule(env, active.email, route.slice('drafts/'.length), input));
+      }
       if (route === 'drafts/approve') return json(await approve(env, active, input.revision));
       if (route === 'drafts/publish') return json(await publish(env, active.email, input));
       if (route === 'drafts/recover') return json(await publish(env, active.email, input, true));

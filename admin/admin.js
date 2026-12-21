@@ -1,5 +1,6 @@
 import { setupAdminTools } from './admin-tools.js?v=1';
 import { setupAdminAnalytics } from './admin-analytics.js';
+import { setupAdminScheduling } from './admin-scheduling.js';
 import { ageRatings } from '/assets/js/screen-age.js';
 const $ = id => document.getElementById(id);
 const videoIdPattern = /^[\w-]{11}$/;
@@ -395,6 +396,8 @@ async function changeDraft(command, fields = {}) {
   renderPublishing();
 }
 
+const adminScheduling = setupAdminScheduling(api, el, say, () => publishingState, renderPublishing);
+
 function renderPublishing() {
   const current = publishingState;
   const draft = current?.revision;
@@ -404,24 +407,28 @@ function renderPublishing() {
   preview.hidden = !draft;
   if (draft) preview.href = `/admin/preview/?revision=${encodeURIComponent(draft)}`;
   $('approveDraft').hidden = !draft || current.approved || Boolean(job) || stale;
-  $('publishDraft').hidden = !job && (!draft || !current.approved || stale);
+  const scheduled = adminScheduling.blocked();
+  $('publishDraft').hidden = scheduled || (!job && (!draft || !current.approved || stale));
   $('publishDraft').textContent = job ? 'Retry publication' : 'Publish now';
   $('rebaseDraft').hidden = !stale || Boolean(job);
-  $('recoveryPanel').hidden = !current?.recovery || Boolean(job);
+  $('recoveryPanel').hidden = scheduled || !current?.recovery || Boolean(job);
   $('restoreVersions').textContent = current?.recovery
     ? `Current ${current.live.slice(0, 8)} · Previous ${current.recovery.slice(0, 8)}` : '';
   $('publishVersion').textContent = draft ? `Revision ${draft.slice(0, 8)} · Based on ${current.base.slice(0, 8)}` : '';
   say($('publishingStatus'), !current ? 'Publishing status is unavailable. Refresh to try again.' :
+    scheduled ? 'A schedule is pending. Cancel it before publishing immediately.' :
     job ? 'A publication is pending. Retry to finish it.' :
     stale ? 'Live content has changed. Rebase the draft and open a new preview.' :
     !draft ? 'Save changes in Hero slides, Videos, Series or Site to start a draft.' :
     current.approved ? 'This revision is approved and ready to publish.' : 'Open the private preview, then approve this revision.');
+  adminScheduling.render();
 }
 
 async function publishingAction(action) {
   if (publishingBusy) return;
   publishingBusy = true;
-  const controls = [...document.querySelectorAll('#tab-publishing button:not([hidden])')];
+  const controls = [...document.querySelectorAll('#tab-publishing button:not([hidden])')]
+    .filter(button => !button.closest('#schedulePanel'));
   controls.forEach(button => { button.disabled = true; });
   try { await action(); }
   catch (error) {
@@ -433,20 +440,25 @@ async function publishingAction(action) {
   }
 }
 
-$('reloadDraft').addEventListener('click', () => publishingAction(refreshDraft));
+$('reloadDraft').addEventListener('click', () => publishingAction(async () => {
+  await refreshDraft();
+  await adminScheduling.load();
+}));
 $('approveDraft').addEventListener('click', () => publishingAction(async () => {
   await api('drafts/approve', { method: 'POST', body: draftInput() });
   publishingState.approved = true;
   renderPublishing();
-  $('publishDraft').focus();
+  if (adminScheduling.blocked()) $('reloadDraft').focus();
+  else $('publishDraft').focus();
 }));
 $('rebaseDraft').addEventListener('click', () => publishingAction(() => changeDraft('rebase')));
 $('publishDraft').addEventListener('click', () => publishingAction(async () => {
   const job = publishingState.job;
   try {
     const recovery = job?.restore_source;
-    await api(recovery ? 'drafts/recover' : 'drafts/publish', { method: 'POST', body: recovery
-      ? { target: recovery, base: job.base, confirmation: 'Restore previous live version' } : draftInput() });
+    let input = job?.revision ? { revision: job.revision } : draftInput();
+    if (recovery) input = { target: recovery, base: job.base, confirmation: 'Restore previous live version' };
+    await api(recovery ? 'drafts/recover' : 'drafts/publish', { method: 'POST', body: input });
   } catch (error) { await refreshDraft().catch(() => {}); throw error; }
   await refreshDraft();
   say($('publishingStatus'), 'Published to GitHub. The live site will update after its build finishes.', 'ok');
@@ -538,7 +550,10 @@ function switchTab(name) {
   if (name === 'series') loadSeries();
   if (name === 'media') loadLibrary($('library'));
   if (name === 'history') loadHistory();
-  if (name === 'publishing') renderPublishing();
+  if (name === 'publishing') {
+    renderPublishing();
+    adminScheduling.load();
+  }
   if (adminRole === 'owner' && adminToolsReady && ownerTabs.has(name)) adminTools.load(name);
   preserveReadOnly();
 }
@@ -583,6 +598,7 @@ function renderVideos() {
 }
 
 function showLogin() {
+  adminScheduling.clear();
   adminTools.clear();
   adminAnalytics.clear();
   seriesList = null;
@@ -599,6 +615,7 @@ function showLogin() {
   $('codeForm').hidden = true;
 }
 async function showApp(info) {
+  adminScheduling.clear();
   adminTools.clear();
   adminAnalytics.clear();
   for (const input of document.querySelectorAll('[data-editor-disabled]')) {
