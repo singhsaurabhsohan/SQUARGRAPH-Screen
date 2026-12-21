@@ -85,3 +85,11 @@ An exact preview uses draft content and staged artwork. It continues to display 
 4. The Owner receives one failure notice for an unresolved publication or a managed-content conflict. The dashboard shows email delivery state. The Worker records pending before delivery and uses the same Resend idempotency key for up to three attempts. The Worker reuses the first available daily run for analytics and draft retention at or after midnight IST.
 
 For rollback, pause and cancel the pending schedule and let any in-flight publication settle first. Roll back the Worker and restore the previous midnight trigger, keeping the additive D1 tables. Restore published content through the usual reviewed recovery path.
+
+## Homepage and hero builders
+
+Use **Homepage** to reorder built-in and custom rows by dragging or using the Move buttons, and to show or hide rows. Each custom row supports up to 30 references to recent uploads, published series, or public playlists. A layout can have up to 12 custom rows and must fit within the existing 512 KB revision cap. Hidden or unavailable titles and titles blocked by a viewer’s profile are omitted. Use **Videos** to choose up to six pins and **Homepage** to order them in Latest.
+
+Use **Hero slides** to configure a trailer and optional display start and end times for each slide. Trailer IDs must be embeddable VARTA uploads in the current feed when first saved. The cover remains visible whenever a muted trailer preview is unavailable. Display times are entered in IST and evaluated with the visitor’s clock. Use **Scheduled publishing** from PR 3b for an exact go-live of the saved revision at the origin.
+
+Save the draft before using **Publishing → Preview width → Open device preview**. Mobile, tablet and desktop preview widths are 320, 768 and 1440 pixels. The Owner’s private preview shows the selected saved revision and records its receipt for approval. Use **Open private preview** to review it in its own tab. PR 4a uses the existing publishing migrations and feed configuration.

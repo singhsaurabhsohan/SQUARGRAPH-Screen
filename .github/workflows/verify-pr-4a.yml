@@ -1,0 +1,187 @@
+name: Verify PR 4a locally
+on:
+  push:
+    branches: [feat/varta-phase-4-4a-builders]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run the Node and D1 fixture suite
+        run: node --test --experimental-sqlite tests/*.test.mjs
+      - name: Verify homepage, builders, previews, and privacy
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -e
+          npm install --prefix "$RUNNER_TEMP/varta-tools" --no-save wrangler@4.173.1 playwright axe-core
+          node "$RUNNER_TEMP/varta-tools/node_modules/playwright/cli.js" install chromium
+          node "$RUNNER_TEMP/varta-tools/node_modules/wrangler/bin/wrangler.js" dev --local --port 8787 > "$RUNNER_TEMP/varta-worker.log" 2>&1 &
+          varta_worker_pid=$!
+          trap 'kill "$varta_worker_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8787/privacy/; then break; fi
+            sleep 1
+          done
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          import { createRequire } from 'node:module';
+          import { normaliseConfig } from './workers/admin-content.js';
+          const require = createRequire(import.meta.url);
+          const dir = process.env.RUNNER_TEMP + '/varta-tools/node_modules/';
+          const { chromium } = require(dir + 'playwright');
+          const axe = await readFile(dir + 'axe-core/axe.min.js', 'utf8');
+          const cover = await readFile('assets/images/screen-hero.webp');
+          const html = await readFile('index.html', 'utf8');
+          const base = 'http://127.0.0.1:8787';
+          const revision = 'a'.repeat(8)+'-'+'a'.repeat(4)+'-'+'a'.repeat(4)+'-'+'a'.repeat(4)+'-'+'a'.repeat(12);
+          const hash = 'b'.repeat(40);
+          const video = { id: 'abcdefghijk', title: 'Featured release', views: 240, embeddable: true, embedVerified: true, published: '2025-01-01' };
+          const second = { ...video, id: 'abcdefghijl', title: 'Recent release', views: 30, published: '2024-01-01' };
+          const channel = { id: 'UCwUs6lYQBYzfP1yheQXip4A', videos: [video,second], playlists: [{id:'PLabcdefghijk',title:'VARTA playlist',count:2}] };
+          const catalogue = { version: 1, series: [], titles: [], upcoming: [] };
+          const config = normaliseConfig({ homepage: { order: ['row-stories','latest','popular'], hidden: ['playlists'],
+            rows: [{ id: 'row-stories', title: 'Curated stories & films', items: [{ type:'videos',id:second.id },{ type:'videos',id:video.id }] }] },
+            mode: 'manual', pinnedVideos: [video.id,second.id], slides: [{ title:'Featured release',link:video.id,trailer:second.id }] });
+          const draft = { config, catalogue, revision, base:hash, live:hash, approved:false,
+            job:null, staged:[], archived:[], removals:[] };
+          const browser = await chromium.launch();
+          function previewHtml(payload) {
+            return html.replace('<script type="module"', '<meta name="robots" content="noindex,nofollow"><script type="application/json" id="varta-draft-preview">' +
+              JSON.stringify(payload).replaceAll('<','\\u003c') + '</script><script type="module"');
+          }
+          async function setup(width, settings={}) {
+            const context = await browser.newContext({ viewport:{width,height:900}, reducedMotion:'reduce', ...settings });
+            const page = await context.newPage();
+            const errors = [];
+            page.on('pageerror', error => errors.push(error.message));
+            await page.route('https://i.ytimg.com/**', route => route.fulfill({ body:cover,contentType:'image/webp' }));
+            await page.route('https://www.youtube-nocookie.com/**', route => route.fulfill({ body:'Trailer fixture',contentType:'text/html' }));
+            await page.route('**/api/uploads', route => route.fulfill({json:{channels:[channel]}}));
+            await page.route('**/api/youtube/**', route => route.fulfill({json:{connected:false}}));
+            await page.route('**/api/admin/session', route => route.fulfill({json:{ready:true,signedIn:true,
+              role:'owner',adminToolsReady:true,publishingReady:true}}));
+            await page.route('**/api/admin/drafts', route => route.fulfill({json:draft}));
+            await page.route('**/api/admin/analytics?*', route => route.fulfill({json:{period:{
+              from:'2026-12-14',through:'2026-12-20',zone:'IST'},summary:{views:0,watchSeconds:0,registered:0},top:[]}}));
+            await page.route('**/api/admin/drafts/schedule', route => route.fulfill({json:{available:true,paused:false,history:[]}}));
+            await page.route('**/assets/data/covers.json', route => route.fulfill({json:config}));
+            await page.route('**/assets/data/catalogue.json', route => route.fulfill({json:catalogue}));
+            await page.route('**/admin/preview/?revision=*', route => {
+              assert.equal(new URL(route.request().url()).searchParams.get('revision'), revision);
+              const savedConfig = {...config, homepage:{...config.homepage, rows:[{...config.homepage.rows[0], title:'Saved revision stories'}]}};
+              return route.fulfill({ body:previewHtml({config:savedConfig,catalogue,revision}),contentType:'text/html',
+                headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'} });
+            });
+            return { context, page, errors };
+          }
+          async function capture(page, errors, width, name) {
+            await page.evaluate(() => document.fonts.ready);
+            await page.screenshot({path:'screenshots/'+name+'-'+width+'.png',fullPage:true});
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,name);
+            await page.evaluate(axe);
+            const violations = await page.evaluate(() => window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));
+            assert.deepEqual(violations.violations.map(x=>({id:x.id,nodes:x.nodes.map(n=>n.target)})),[],name);
+            assert.deepEqual(errors,[],name);
+            console.log('RESPONSIVE_CHECK',name,width);
+          }
+          try {
+            for (const width of [320,768,1440]) {
+              const {context,page,errors} = await setup(width);
+              await page.goto(base + '/');
+              await page.getByRole('heading',{name:'Curated stories & films',exact:true}).waitFor();
+              assert.equal(await page.locator('[data-home-rows] > section').first().getAttribute('id'),'row-stories');
+              assert.equal(await page.locator('#playlists').isVisible(),false);
+              const trailer = page.getByRole('button',{name:'Play trailer for Featured release'});
+              await trailer.hover();
+              await page.waitForTimeout(800);
+              assert.equal(await page.locator('.screen-hover-preview').count(),0);
+              await capture(page,errors,width,'home');
+              await trailer.focus();
+              await trailer.press('Enter');
+              const player = page.getByRole('dialog',{name:'Recent release'}).locator('iframe');
+              const source = new URL(await player.getAttribute('src'));
+              assert.equal(source.hostname,'www.youtube-nocookie.com');
+              assert.equal(source.searchParams.get('autoplay'),'0');
+              assert.equal(source.searchParams.get('mute'),'1');
+              await page.keyboard.press('Escape');
+              await page.goto(base + '/admin/');
+              const tab = page.getByRole('tab',{name:'Homepage',exact:true});
+              await tab.focus();
+              await tab.press('Enter');
+              const move = page.getByRole('button',{name:'Move Curated stories & films down',exact:true});
+              await move.focus();
+              await move.press('Enter');
+              assert.equal(await page.locator('.ad-builder-rows > li').first().locator('h2').textContent(),'Latest');
+              assert.equal(await move.evaluate(el=>el===document.activeElement),true);
+              if (width === 1440) {
+                await page.locator('.ad-builder-row').filter({has:page.getByRole('heading',{name:'Curated stories & films',exact:true})}).locator('.ad-builder-handle')
+                  .dragTo(page.locator('.ad-builder-rows li').first().locator('h2'));
+                assert.equal(await page.locator('.ad-builder-rows > li').first().locator('h2').textContent(),'Curated stories & films');
+              }
+              await capture(page,errors,width,'admin-homepage');
+              await page.getByRole('tab',{name:'Hero slides',exact:true}).click();
+              assert.equal(await page.getByLabel('Trailer YouTube ID').inputValue(), second.id);
+              await capture(page,errors,width,'admin-hero');
+              await page.getByRole('tab',{name:'Publishing',exact:true}).click();
+              await page.getByLabel('Preview width').selectOption(String(width));
+              await page.getByRole('button',{name:'Open device preview'}).click();
+              const iframe = page.locator('#deviceFrame');
+              const inner = page.frameLocator('#deviceFrame');
+              await inner.getByRole('heading',{name:'Saved revision stories'}).waitFor();
+              assert.equal(await inner.locator('html').evaluate(el=>el.scrollWidth), width);
+              await capture(page,errors,width,'admin-preview');
+              await page.goto(base + '/privacy/');
+              await page.getByText(/Some featured slides offer a muted trailer/).waitFor();
+              await capture(page,errors,width,'privacy');
+              await context.close();
+            }
+            for (const variant of ['desktop','touch','data-saver','missing-verification','parental-guard']) {
+              const {context,page,errors} = await setup(1440,{reducedMotion:'no-preference',hasTouch:variant==='touch'});
+              if (variant==='data-saver') await page.addInitScript(() => Object.defineProperty(navigator,'connection',{value:{saveData:true}}));
+              if (variant==='parental-guard') {
+                await page.addInitScript(() => localStorage.setItem('varta-profile-guard-v1','U'));
+                await page.route('**/assets/data/catalogue.json', route => route.fulfill({json:{
+                  ...catalogue, titles:[{id:video.id,title:video.title,rating:'U'},{id:second.id,title:second.title,rating:'A'}]
+                }}));
+              }
+              if (variant==='missing-verification') await page.route('**/api/uploads', route => route.fulfill({json:{
+                channels:[{...channel,videos:[video,{...second,embedVerified:false}]}]
+              }}));
+              await page.goto(base + '/');
+              await page.getByRole('heading',{name:'Curated stories & films',exact:true}).waitFor();
+              const trailer = page.getByRole('button',{name:'Play trailer for Featured release'});
+              if (variant==='missing-verification' || variant==='parental-guard') {
+                assert.equal(await trailer.count(),0);
+                if (variant==='parental-guard') assert.equal(await page.locator('#row-stories').getByText(second.title).count(),0);
+              } else {
+                if (variant==='touch') await trailer.dispatchEvent('pointerenter',{pointerType:'touch'});
+                else await trailer.hover();
+                await page.waitForTimeout(800);
+                const hover = page.locator('.screen-hover-preview');
+                assert.equal(await hover.count(),variant==='desktop' ? 1 : 0);
+                if (variant==='desktop') {
+                  assert.match(await hover.getAttribute('src'), /youtube-nocookie\.com.*autoplay=1.*mute=1/);
+                  await page.keyboard.press('Escape');
+                  assert.equal(await hover.count(),0);
+                }
+              }
+              assert.deepEqual(errors,[]);
+              console.log('TRAILER_CHECK',variant);
+              await context.close();
+            }
+          } finally { await browser.close(); }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: varta-4a-review-screenshots
+          path: screenshots/

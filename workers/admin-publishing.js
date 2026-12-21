@@ -1,3 +1,6 @@
+import { legacyRows } from '../assets/js/screen-home-layout.js';
+import { verifiedTrailers } from '../assets/js/screen-hero.js';
+import { uploadFeed } from './analytics-catalogue.js';
 import { auditEntry, previewSessionId, writeAudit } from './admin-access.js';
 import { localCover, normaliseCatalogue, normaliseConfig } from './admin-content.js';
 import { BRANCH, gh, gitSha } from './admin-github.js';
@@ -133,6 +136,31 @@ async function removeArtwork(env, active, input) {
   return { ok: true };
 }
 
+function trailerIds(config) {
+  return new Set([...(config?.slides ?? []), ...Object.values(config?.overrides ?? {})]
+    .map(slide => slide.trailer).filter(Boolean));
+}
+
+async function verifyNewTrailers(previous, config, origin) {
+  const existing = trailerIds(previous);
+  const newIds = [...trailerIds(config)].filter(id => !existing.has(id));
+  if (!newIds.length) return;
+  let channel;
+  try {
+    const response = await fetch(uploadFeed, { headers: { Origin: origin }, signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error();
+    const feed = await response.json();
+    channel = feed.channels?.find(item => item.id === 'UCwUs6lYQBYzfP1yheQXip4A');
+    if (!Array.isArray(channel?.videos) || channel.videosDelayed) throw new Error();
+  } catch {
+    throw problem('The VARTA feed is temporarily unavailable. Try saving again shortly.', 503);
+  }
+  const available = verifiedTrailers(channel.videos);
+  if (newIds.some(id => !available.has(id))) {
+    throw problem('Choose a recent VARTA upload that the YouTube feed confirms can be embedded.');
+  }
+}
+
 export async function handlePublishing(request, env, active, route, url) {
   try {
     if (!await publishingReady(env) || !active.ready) return json({ error: 'Apply migration 0004 to enable draft publishing.' }, 503);
@@ -160,9 +188,24 @@ export async function handlePublishing(request, env, active, route, url) {
     if (request.method === 'PUT' && (route === 'config' || route === 'catalogue')) {
       const input = await inputJson(request);
       if (!input.content || typeof input.content !== 'object' || Array.isArray(input.content)) throw problem('Invalid draft content.');
-      return json(await saveDraft(env, active.email, input, next => {
-        if (route === 'config') next.config = input.content;
-        else next.catalogue = { ...next.catalogue, ...input.content };
+      return json(await saveDraft(env, active.email, input, async next => {
+        if (route === 'catalogue') {
+          next.catalogue = { ...next.catalogue, ...input.content };
+          return;
+        }
+        const candidate = { ...input.content };
+        if (candidate.homepage === undefined && next.config.homepage) {
+          const hidden = new Set(next.config.homepage.hidden);
+          for (const row of legacyRows) {
+            if (candidate.sections?.[row]?.show === true) hidden.delete(row);
+            if (candidate.sections?.[row]?.show === false) hidden.add(row);
+          }
+          candidate.homepage = { ...next.config.homepage, hidden: [...hidden] };
+        }
+        let config;
+        try { config = normaliseConfig(candidate); } catch (error) { throw problem(error.message); }
+        await verifyNewTrailers(next.config, config, url.origin);
+        next.config = config;
       }));
     }
     if (request.method === 'POST' && route.startsWith('drafts/')) {

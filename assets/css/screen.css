@@ -440,3 +440,5 @@
 .screen-draft-banner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; margin: 0; padding: .65rem clamp(1rem, 4vw, 3rem); background: #ff7043; color: #190d08; font-weight: 700; }
 .screen-draft-banner a { color: inherit; text-decoration: underline; }
 body[data-draft-preview] :is([data-screen-library], [data-viewer-button], [data-series-share], [href="#my-list"], [href="#continue"], .screen-save-button) { display: none !important; }
+
+.screen-showcase-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
