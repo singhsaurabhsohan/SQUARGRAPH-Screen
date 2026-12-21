@@ -1,3 +1,4 @@
+import { setupPlaylistReview, setupSeriesEditor } from './admin-series.js';
 import { setupDevicePreview, setupHomepageBuilder } from './admin-homepage.js';
 import { setupAdminTools } from './admin-tools.js?v=1';
 import { setupAdminAnalytics } from './admin-analytics.js';
@@ -331,13 +332,41 @@ function applyConfig(config) {
 
 // ---- series ----
 let seriesList = null;
-function blankEpisode(list) {
-  const last = list.at(-1);
-  return { video: '', title: '', season: last?.season || 1, number: (last?.number || 0) + 1 };
+let seriesBaseline = '';
+function applySeries(list) {
+  seriesList = list;
+  seriesBaseline = JSON.stringify(list);
 }
+function seriesEditable() {
+  return adminRole === 'owner' && publishingEnabled && Boolean(publishingState);
+}
+function reportSeries(message, kind) {
+  say($('status'), message, kind);
+}
+const playlistReview = setupPlaylistReview({
+  el, api, dialog: $('playlistDialog'), form: $('playlistForm'), playlist: $('playlistRef'),
+  season: $('playlistSeason'), status: $('playlistStatus'), results: $('playlistResults'),
+  submit: $('playlistImport'), close: $('playlistClose'), draftInput, report: reportSeries,
+  canImport(item) {
+    if (!seriesEditable()) return 'Owner access is required to import a playlist.';
+    if (!item.id || JSON.stringify(seriesList) !== seriesBaseline) return 'Save your series edits before reviewing a playlist.';
+    return '';
+  },
+  onSaved(data, focus) {
+    acceptDraft(data);
+    applySeries(data.catalogue.series);
+    renderSeries(focus);
+    reportSeries(data.added + ' episodes added to the draft. Preview it from Publishing.', 'ok');
+  },
+});
+const editEpisodes = setupSeriesEditor({
+  el, field, ratingField, youtubeId, videoTitle: id => feed.find(item => item.id === id)?.title,
+  redraw: renderSeries, report: reportSeries, openImport: playlistReview.open,
+});
+
 async function loadSeries() {
   if (!seriesList) {
-    try { seriesList = (await api('catalogue')).catalogue.series; } catch (error) { return say($('status'), error.message, 'error'); }
+    try { applySeries((await api('catalogue')).catalogue.series); } catch (error) { return say($('status'), error.message, 'error'); }
   }
   if (!feed.length) await loadFeed();
   $('feedVideos').replaceChildren(...feed.map(v => el('option', { value: v.id, label: v.title })));
@@ -352,7 +381,7 @@ function ratingField(item, label = 'Series age rating') {
   control.addEventListener('change', () => { item.rating = control.value; });
   return field(label, control);
 }
-function renderSeries() {
+function renderSeries(focus) {
   const box = $('seriesRows');
   if (!seriesList.length) return box.replaceChildren(el('p', { class: 'ad-panel' }, 'No series yet. Click "Add series".'));
   box.replaceChildren(...seriesList.map((item, index) => {
@@ -370,27 +399,16 @@ function renderSeries() {
         el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => file.click() }, 'Upload'),
         el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => openPicker({ get cover() { return item.cover; }, set cover(v) { item.cover = v; renderSeries(); } }) }, 'Library'),
         ...(item.cover ? [el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { item.cover = ''; renderSeries(); } }, 'Remove')] : []), file));
-    const episodes = (item.episodes ||= []).map((ep, i) => {
-      const video = el('input', { value: ep.video, placeholder: 'Pick a video or paste a YouTube link' });
-      video.setAttribute('list', 'feedVideos');
-      video.addEventListener('change', () => { const id = youtubeId(video.value); ep.video = id || video.value; if (id && !ep.title) { ep.title = feed.find(v => v.id === id)?.title || ''; } renderSeries(); });
-      const number = (key, label, min) => { const n = el('input', { type: 'number', min, max: key === 'season' ? 50 : 999, value: ep[key] }); n.addEventListener('input', () => { ep[key] = Number(n.value) || min; }); return field(label, n); };
-      const title = el('input', { type: 'text', maxLength: 120, value: ep.title, placeholder: 'Episode title (optional, defaults to the video title)' });
-      title.addEventListener('input', () => { ep.title = title.value; });
-      return el('div', { class: 'ad-episode' }, field('Video', video), el('div', { class: 'ad-pair' }, number('season', 'Season', 1), number('number', 'Episode', 1)), field('Title', title), ratingField(ep, `Episode ${ep.number} age rating`),
-        el('div', { class: 'ad-order' },
-          el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', disabled: i === 0, onclick: () => { [item.episodes[i - 1], item.episodes[i]] = [item.episodes[i], item.episodes[i - 1]]; renderSeries(); } }, 'Up'),
-          el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { item.episodes.splice(i, 1); renderSeries(); } }, 'Remove')));
-    });
     return el('div', { class: 'ad-row' }, cover, el('div', { class: 'ad-fields' },
       el('label', { class: 'ad-check' }, published, 'Published'),
       field('Title', input('title', { type: 'text', maxLength: 80 })), field('Genre', input('genre', { type: 'text', maxLength: 30, placeholder: 'e.g. Drama' })),
       ratingField(item), field('Year', input('year', { type: 'number', min: 1900, max: 2100 })), field('Description', input('description', { type: 'text', maxLength: 400 })),
-      el('h2', {}, `Episodes (${item.episodes.length})`), ...episodes,
+      editEpisodes(item, seriesEditable()),
       el('div', { class: 'ad-order' },
-        el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { item.episodes.push(blankEpisode(item.episodes)); renderSeries(); } }, 'Add episode'),
         el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { if (confirm(`Delete the series "${item.title || 'Untitled'}"?`)) { seriesList.splice(index, 1); renderSeries(); } } }, 'Delete series'))));
   }));
+  preserveReadOnly();
+  if (focus) box.querySelector(`[data-series-focus="${CSS.escape(focus)}"]`)?.focus();
 }
 function draftInput(fields = {}) {
   if (!publishingState) throw new Error('Load publishing status before editing.');
@@ -407,7 +425,7 @@ async function refreshDraft() {
   stagedPaths = new Set(data.staged);
   acceptDraft(data);
   applyConfig(data.config);
-  seriesList = data.catalogue.series;
+  applySeries(data.catalogue.series);
   await refreshAuto();
   renderPublishing();
 }
@@ -417,7 +435,7 @@ async function changeDraft(command, fields = {}) {
   acceptDraft(result);
   if (result.config) {
     applyConfig(result.config);
-    seriesList = result.catalogue.series;
+    applySeries(result.catalogue.series);
     await refreshAuto();
   }
   renderPublishing();
@@ -510,7 +528,7 @@ async function saveSeries() {
   try {
     const data = await api('catalogue', { method: 'PUT', body: draftInput({ content: { series: seriesList.map(item => ({ ...item, year: Number(item.year) || 0 })) } }) });
     acceptDraft(data);
-    seriesList = data.catalogue.series;
+    applySeries(data.catalogue.series);
     renderSeries();
     say($('status'), 'Series draft saved. Preview it from Publishing.', 'ok');
   } catch (error) { say($('status'), error.message, 'error'); } finally { $('save').disabled = false; }
@@ -649,6 +667,7 @@ function renderVideos() {
 }
 
 function showLogin() {
+  playlistReview.dismiss();
   setDeviceRevision(null);
   homepageBuilder.clear();
   adminScheduling.clear();

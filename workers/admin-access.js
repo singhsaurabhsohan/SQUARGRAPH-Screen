@@ -27,6 +27,7 @@ export const editorId = (env, email) => identifier(env, 'editor', email);
 export const challengeId = (env, email, grant = '') => identifier(env, 'challenge', `${email}:${grant}`);
 export const authRateId = (env, value) => identifier(env, 'rate-limit', value);
 export const previewSessionId = (env, value) => identifier(env, 'preview-session', value);
+export const playlistReviewTag = (env, value) => identifier(env, 'playlist-review', value);
 
 export async function adminAccess(env, email = '') {
   const owner = Boolean(email) && email === normaliseEmail(env.ADMIN_EMAIL);

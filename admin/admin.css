@@ -143,3 +143,17 @@ select { min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); bor
 @media (max-width: 480px) {
   #tab-slides .ad-pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+.ad-series-groups, .ad-series-season, .ad-series-episodes, .ad-playlist-candidates { display: grid; gap: .65rem; min-width: 0; }
+.ad-series-season { border: 1px solid var(--line); border-radius: 8px; padding: .75rem; }
+.ad-series-groups :is(h2, h3), .ad-series-episodes, .ad-playlist-candidates { margin: 0; }
+.ad-series-episodes, .ad-playlist-candidates { padding: 0; list-style: none; }
+.ad-series-groups input, .ad-series-groups select { min-width: 0; max-width: 100%; }
+.ad-series-groups > .ad-actions { align-items: end; }
+.ad-series-groups > .ad-actions input { display: block; width: 7rem; }
+.ad-series-groups .ad-episode, #playlistResults { overflow-wrap: anywhere; }
+.ad-series-groups [aria-disabled="true"] { opacity: .7; cursor: default; }
+.ad-playlist-candidates .ad-check { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.ad-playlist-candidates small { grid-column: 2; }
+#playlistResults details { margin-top: .8rem; }
+#playlistResults summary { cursor: pointer; }

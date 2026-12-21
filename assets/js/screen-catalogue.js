@@ -3,7 +3,7 @@ import { validAgeRating } from './screen-age.js';
 export const videoId = /^[\w-]{11}$/;
 export const playlistId = /^[\w-]{10,100}$/;
 const seriesId = /^[a-z0-9-]{1,80}$/;
-const vartaId = 'UCwUs6lYQBYzfP1yheQXip4A';
+export const vartaChannelId = 'UCwUs6lYQBYzfP1yheQXip4A';
 const pending = new Map();
 const array = value => Array.isArray(value) ? value : [];
 const previewElement = typeof document === 'undefined' ? null : document.getElementById('varta-draft-preview');
@@ -30,7 +30,7 @@ export function catalogueResource(path, timeout = 6000) {
 
 export function vartaFeed() {
   return catalogueResource('/api/uploads', 18000).then(data => {
-    const channel = data.channels?.find(entry => entry.id === vartaId);
+    const channel = data.channels?.find(entry => entry.id === vartaChannelId);
     if (!channel) throw new Error('VARTA feed unavailable');
     return channel;
   });

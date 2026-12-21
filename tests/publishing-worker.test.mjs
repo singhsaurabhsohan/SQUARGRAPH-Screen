@@ -9,6 +9,9 @@ import { editorId } from '../workers/admin-access.js';
 import { publishingCron, runDueSchedule, sendScheduleEmail } from '../workers/admin-scheduling.js';
 import { fromIst, scheduledTime } from '../assets/js/admin-schedule-time.js';
 import { encodeArtwork } from '../workers/admin-release.js';
+import { playlistReference } from '../workers/admin-playlists.js';
+import { publishedSeries, vartaChannelId } from '../assets/js/screen-catalogue.js';
+import { reorderEntries, seriesSeasons } from '../assets/js/screen-series-order.js';
 
 const origin = 'https://watch.example.test';
 const initial = 'a'.repeat(40);
@@ -35,7 +38,7 @@ function fixture(t, scheduled = false) {
     head: initial, atRef: [], commits: new Map(), trees: new Map(), blobs: new Map(), gitMutations: [],
     failPush: false, lostPatchResponse: false, rejectPatch: false, moveBeforePatch: false, denyCommit: false,
     mails: [], mailCodes: [], beforePatch: null,
-    uploads: [], feedStatus: 200,
+    uploads: [], feedStatus: 200, youtube: null,
     config: { version: 2, mode: 'auto' },
     catalogue: { version: 1, series: [], titles: [{ id: 'abcdefghijk', title: 'Original' }], upcoming: [] },
   };
@@ -69,6 +72,13 @@ function fixture(t, scheduled = false) {
   t.mock.method(globalThis, 'fetch', async (input, init = {}) => {
     const url = new URL(input);
     const path = url.pathname.replace('/repos/singhsaurabhsohan/SQUARGRAPH-Screen/', '');
+    if (url.hostname === 'www.googleapis.com') {
+      assert.equal(url.searchParams.has('key'), false);
+      assert.equal(init.headers['X-Goog-Api-Key'], env.YOUTUBE_API_KEY);
+      assert.equal(init.redirect, 'error');
+      if (!h.youtube) assert.fail('Unexpected YouTube request');
+      return h.youtube(url, init);
+    }
     if (url.hostname === 'api.resend.com') {
       h.mails.push({ body: JSON.parse(init.body), key: init.headers['Idempotency-Key'] });
       const job = db.prepare("SELECT email_status, email_attempts FROM admin_scheduled_publications WHERE email_status = 'pending'").get();
@@ -144,8 +154,8 @@ function fixture(t, scheduled = false) {
     if (path.startsWith('compare/')) return Response.json({ status: 'diverged' });
     throw new Error('Unexpected GitHub operation: ' + path);
   });
-  async function cookie(email = owner, n = 'one', g = 'owner') {
-    return '__Host-varta_admin=' + await sign(env.ADMIN_SECRET, { s: 'admin', e: email, n, g, x: now + 3600 });
+  async function cookie(email = owner, n = 'one', g = 'owner', expires = now + 3600) {
+    return '__Host-varta_admin=' + await sign(env.ADMIN_SECRET, { s: 'admin', e: email, n, g, x: expires });
   }
   const call = (path, auth, method = 'GET', body, type = 'application/json') => worker.fetch(new Request(origin + path, {
     method, headers: { Origin: origin, ...(auth ? { Cookie: auth } : {}), 'Content-Type': type },
@@ -582,4 +592,267 @@ test('home layout and verified trailers are saved, published together, and bound
   const written = JSON.parse(Buffer.from(blob.content, 'base64').toString('utf8'));
   assert.deepEqual(written.homepage, current.config.homepage);
   assert.deepEqual(written.slides, current.config.slides);
+});
+
+const playlistId = 'PLVartaFixture01';
+const apiKeyFixture = 'AIza-fixture-value-kept-server-side-only';
+const videoItems = ids => ids.map(videoId => ({ contentDetails: { videoId } }));
+const videoDetails = (id, overrides = {}) => ({
+  id, snippet: { channelId: vartaChannelId, title: 'Video ' + id, liveBroadcastContent: 'none', ...overrides.snippet },
+  status: { privacyStatus: 'public', embeddable: true, ...overrides.status },
+});
+const targetId = 'first-series';
+const savedEpisode = { video: 'abcdefghijk', number: 4, season: 2, title: 'Owner’s episode', rating: 'UA 7+' };
+
+function playlistFixture(t) {
+  const f = fixture(t);
+  f.env.YOUTUBE_API_KEY = apiKeyFixture;
+  f.h.catalogue.series = [
+    { id: targetId, title: 'First series', episodes: [savedEpisode] },
+    { id: 'other-series', title: 'Other series', episodes: [{ video: 'abcdefghijl', number: 1, season: 1 }] },
+  ];
+  const content = new Map();
+  const previousCaches = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+  Object.defineProperty(globalThis, 'caches', { configurable: true, value: { default: {
+    async match(key) { return content.get(key.url)?.clone(); },
+    async put(key, response) {
+      assert.equal(response.headers.get('Cache-Control'), 'public, max-age=3600');
+      content.set(key.url, response.clone());
+    },
+  } } });
+  t.after(() => {
+    if (previousCaches) Object.defineProperty(globalThis, 'caches', previousCaches);
+    else delete globalThis.caches;
+  });
+  return {
+    ...f, cache: content,
+    review: (auth, fields = {}) => f.api('drafts/playlist-review', auth, 'POST',
+      { series: targetId, season: 2, revision: null, base: initial, playlist: playlistId, ...fields }),
+    import: (auth, token, selected) => f.api('drafts/playlist-import', auth, 'POST', { token, selected }),
+  };
+}
+
+test('playlist input accepts IDs and exact HTTPS YouTube playlist hosts', () => {
+  for (const ref of [playlistId, 'https://www.youtube.com/playlist?list=' + playlistId,
+    'https://m.youtube.com/playlist?list=' + playlistId, 'https://youtu.be/abcdefghijk?list=' + playlistId]) {
+    assert.equal(playlistReference(ref), playlistId);
+  }
+  for (const ref of ['abcdefghijk!', 'https://youtube.com.evil.test/playlist?list=' + playlistId,
+    'https://youtube.com@evil.test/playlist?list=' + playlistId, 'https://youtube.com:81/playlist?list=' + playlistId,
+    'https://youtube.com/playlist?list=' + playlistId + '&list=PLduplicate01', 'http://youtube.com/playlist?list=' + playlistId,
+    'https://youtu.be/anything/here?list=' + playlistId, 'https://youtu.be/abcdefghijk', 'https://youtube.com/watch?list=' + playlistId]) {
+    assert.equal(playlistReference(ref), '', ref);
+  }
+});
+
+test('playlist review verifies all videos, caps pagination, and imports only signed selections in playlist order', async t => {
+  const f = playlistFixture(t);
+  const auth = await f.cookie();
+  const existing = savedEpisode.video;
+  const other = 'abcdefghijl';
+  const own = 'abcdefghijm';
+  const wrongChannel = 'abcdefghijn';
+  const unlisted = 'abcdefghijo';
+  const noEmbed = 'abcdefghijp';
+  const scheduled = 'abcdefghijq';
+  const missing = 'abcdefghijr';
+  const hidden = 'abcdefghijs';
+  f.h.config.hiddenVideos = [hidden];
+  const pages = [[existing, other], [own, other, wrongChannel], [unlisted, noEmbed], [scheduled, missing, hidden]];
+  const details = [videoDetails(hidden), videoDetails(own, { snippet: { title: '<b>Real playlist title</b>' } }),
+    videoDetails(other), videoDetails(existing), videoDetails(wrongChannel, { snippet: { channelId: 'other' } }),
+    videoDetails(unlisted, { status: { privacyStatus: 'unlisted' } }), videoDetails(noEmbed, { status: { embeddable: false } }),
+    videoDetails(scheduled, { snippet: { liveBroadcastContent: 'upcoming' } })];
+  const calls = [];
+  f.h.youtube = url => {
+    calls.push(url);
+    if (url.pathname.endsWith('/playlistItems')) {
+      const index = Number(url.searchParams.get('pageToken') || 0);
+      assert.equal(url.searchParams.get('playlistId'), playlistId);
+      assert.ok(index < 4, 'fifth page must never be fetched');
+      return Response.json({ items: videoItems(pages[index]), nextPageToken: String(index + 1) });
+    }
+    assert.ok(url.pathname.endsWith('/videos'));
+    assert.deepEqual(url.searchParams.get('id').split(','), [...new Set(pages.flat())]);
+    return Response.json({ items: details });
+  };
+
+  const response = await f.review(auth, { channelId: 'other' });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('Cache-Control'), /no-store/);
+  const review = await response.json();
+  assert.equal(review.skipped, 6);
+  assert.equal(review.truncated, true);
+  assert.equal(review.expires, now + 900);
+  assert.equal(calls.length, 5);
+  assert.deepEqual(review.alreadyInSeries.map(item => item.video), [existing]);
+  assert.deepEqual(review.candidates.map(item => [item.video, item.otherSeries]), [[other, true], [own, false]]);
+  const claims = JSON.parse(Buffer.from(review.token.split('.')[0], 'base64url'));
+  assert.deepEqual(claims.candidates, review.candidates);
+  assert.equal(f.cache.size, 1);
+  const cached = await f.review(auth);
+  assert.equal(cached.status, 200);
+  assert.equal(calls.length, 5);
+  assert.equal(f.db.prepare("SELECT attempts FROM admin_auth_limits WHERE scope LIKE 'playlist-import:%'").get().attempts, 1);
+
+  assert.equal((await f.import(auth, review.token, [wrongChannel])).status, 400);
+  assert.equal((await f.import(auth, review.token, [existing])).status, 400);
+  assert.equal((await f.import(auth, review.token, [other, other])).status, 400);
+  const forged = Buffer.from(JSON.stringify({ ...claims, season: 3 })).toString('base64url') + '.' + review.token.split('.')[1];
+  assert.equal((await f.import(auth, forged, [other])).status, 400);
+  assert.equal((await f.import(await f.cookie(owner, 'another-session'), review.token, [other])).status, 400);
+
+  f.cache.clear();
+  f.h.youtube = null;
+  const result = await f.import(auth, review.token, [own, other]);
+  assert.equal(result.status, 200);
+  const draft = await result.json();
+  assert.equal(draft.added, 2);
+  assert.deepEqual(draft.catalogue.series[0].episodes, [
+    savedEpisode, { video: other, number: 5, season: 2, title: 'Video ' + other },
+    { video: own, number: 6, season: 2, title: '<b>Real playlist title</b>' },
+  ]);
+  assert.equal(draft.catalogue.series[1].episodes[0].video, other);
+  assert.equal((await f.import(auth, review.token, [other])).status, 409);
+  assert.equal((await f.import(auth, review.token, [own])).status, 409);
+  const preview = await f.preview(draft.revision, auth);
+  assert.equal(preview.status, 200);
+  assert.ok(!(await preview.text()).includes('<b>Real playlist title</b>'));
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS count FROM admin_audit WHERE action = 'draft.playlist-import'").get().count, 1);
+
+  f.h.youtube = url => Response.json({ items: url.pathname.endsWith('/playlistItems') ? videoItems([own]) : [videoDetails(own)] });
+  const repeated = await (await f.review(auth, { revision: draft.revision })).json();
+  assert.deepEqual(repeated.candidates, []);
+  assert.equal(repeated.alreadyInSeries[0].video, own);
+  assert.equal(repeated.token, undefined);
+});
+
+test('playlist review uses the shared daily counter, cache expiration, and a signed review expiration', async t => {
+  const f = playlistFixture(t);
+  const auth = await f.cookie(owner, 'quota-fixture', 'owner', now + 86400);
+  const video = 'abcdefghijm';
+  let calls = 0;
+  f.h.youtube = url => {
+    calls++;
+    return Response.json({ items: url.pathname.endsWith('/playlistItems') ? videoItems([video]) : [videoDetails(video)] });
+  };
+  const signed = await (await f.review(auth)).json();
+  f.advance(899);
+  assert.equal((await f.review(auth)).status, 200);
+  assert.equal(calls, 2);
+  f.advance(1);
+  assert.equal((await f.import(auth, signed.token, [video])).status, 400);
+  f.advance(2700);
+  assert.equal((await f.review(auth)).status, 200);
+  assert.equal(calls, 4, 'the one-hour cache expired');
+  for (let index = 2; index < 20; index++) {
+    assert.equal((await f.review(auth, { playlist: 'PLVartaMore' + index })).status, 200);
+  }
+  assert.equal(calls, 40);
+  assert.equal((await f.review(auth, { playlist: 'PLVartaOverLimit' })).status, 429);
+  assert.equal((await f.review(auth)).status, 200, 'cache hits remain available at the cap');
+  assert.equal(calls, 40);
+  const utcMidnight = (Math.floor(now / 86400) + 1) * 86400;
+  f.advance(utcMidnight - now - 3600);
+  assert.equal((await f.review(auth, { playlist: 'PLVartaOverLimit' })).status, 200);
+  assert.equal(calls, 42);
+});
+
+test('playlist routes protect the key, reject Editors, and keep manual editing available without a key', async t => {
+  const f = playlistFixture(t);
+  const auth = await f.cookie();
+  const editor = 'editor@example.test';
+  f.db.prepare('INSERT INTO admin_editors VALUES (?, ?, ?, ?)').run(await editorId(f.env, editor), 'masked', 'editor-grant', now);
+  const editorCookie = await f.cookie(editor, 'id', 'editor-grant');
+  assert.equal((await f.review()).status, 401);
+  assert.equal((await f.review(editorCookie)).status, 403);
+  assert.equal((await f.import(editorCookie, '', [])).status, 403);
+
+  const logs = ['log', 'error', 'warn', 'info', 'debug'].map(name => t.mock.method(console, name, () => {}));
+  f.h.youtube = () => { throw new Error('Upstream error including ' + apiKeyFixture); };
+  const failure = await f.review(auth);
+  assert.equal(failure.status, 503);
+  assert.ok(!(await failure.text()).includes(apiKeyFixture));
+  f.h.youtube = () => Response.json({ error: apiKeyFixture }, { status: 403 });
+  const rejected = await f.review(auth);
+  assert.equal(rejected.status, 503);
+  assert.ok(!(await rejected.text()).includes(apiKeyFixture));
+  f.h.youtube = url => Response.json({ items: url.pathname.endsWith('/playlistItems') ?
+    videoItems(['abcdefghijm', 'abcdefghijq']) : [
+      videoDetails('abcdefghijm', { snippet: { title: apiKeyFixture } }), videoDetails('abcdefghijq'),
+    ] });
+  const success = await f.review(auth);
+  const body = await success.text();
+  assert.ok(!body.includes(apiKeyFixture));
+  const result = JSON.parse(body);
+  assert.deepEqual(result.candidates.map(item => item.video), ['abcdefghijq']);
+  assert.ok(!Buffer.from(result.token.split('.')[0], 'base64url').toString().includes(apiKeyFixture));
+  assert.ok(logs.every(log => log.mock.callCount() === 0));
+
+  delete f.env.YOUTUBE_API_KEY;
+  const missing = await f.review(auth);
+  assert.equal(missing.status, 503);
+  assert.match((await missing.json()).error, /YOUTUBE_API_KEY Cloudflare secret/);
+  assert.equal((await f.save(auth, { series: f.h.catalogue.series }, { revision: null, base: initial }, 'catalogue')).status, 200);
+});
+
+test('series ordering round-trips and duplicate positions are rejected on manual save and import', async t => {
+  const f = playlistFixture(t);
+  const auth = await f.cookie();
+  const episodes = [savedEpisode, { ...savedEpisode, video: 'abcdefghijl', season: 6, number: 5 }];
+  const data = { title: 'First series', id: targetId, episodes };
+  const groups = seriesSeasons(episodes);
+  const reordered = reorderEntries(groups, 1, 0, group => group.season).flatMap(([group, season]) =>
+    group.entries.map(item => ({ ...item, season })));
+  for (const position of [{ season: 2, number: 4 }, { season: 51, number: 4 }, { season: 2, number: 2.5 }]) {
+    const invalid = await f.save(auth, { series: [{ ...data, episodes: [savedEpisode, { ...episodes[1], ...position }] }] },
+      { revision: null, base: initial }, 'catalogue');
+    assert.equal(invalid.status, 400);
+  }
+  const saved = await f.save(auth, { series: [{ ...data, episodes: reordered }] }, { revision: null, base: initial }, 'catalogue');
+  assert.equal(saved.status, 200);
+  const draft = await saved.json();
+  const list = publishedSeries(draft.catalogue, new Set())[0];
+  assert.deepEqual(list.episodes.map(episode => [episode.video, episode.season, episode.number]),
+    [['abcdefghijl', 2, 5], ['abcdefghijk', 6, 4]]);
+
+  // Simulate an older draft with colliding pairs, which remains readable for manual repair.
+  const row = f.db.prepare('SELECT content FROM admin_draft_revisions WHERE id = ?').get(draft.revision);
+  const content = JSON.parse(row.content);
+  content.catalogue.series[0].episodes.push({ video: 'abcdefghijn', season: 2, number: 5, title: 'Collision' });
+  f.db.prepare('UPDATE admin_draft_revisions SET content = ? WHERE id = ?').run(JSON.stringify(content), draft.revision);
+  f.h.youtube = url => Response.json({ items: url.pathname.endsWith('/playlistItems') ?
+    videoItems(['abcdefghijm']) : [videoDetails('abcdefghijm')] });
+  const review = await (await f.review(auth, { revision: draft.revision })).json();
+  const rejected = await f.import(auth, review.token, ['abcdefghijm']);
+  assert.equal(rejected.status, 400);
+  assert.match((await rejected.json()).error, /two episodes numbered 5/);
+});
+
+test('playlist verification batches up to four full pages into groups of fifty video IDs', async t => {
+  const f = playlistFixture(t);
+  const auth = await f.cookie();
+  const ids = Array.from({ length: 200 }, (_, index) => String(index).padStart(11, '0'));
+  const batches = Array.from({ length: 4 }, (_, index) => ids.slice(index * 50, (index + 1) * 50));
+  const seen = [];
+  f.h.youtube = url => {
+    if (url.pathname.endsWith('/playlistItems')) {
+      const page = Number(url.searchParams.get('pageToken') || 0);
+      assert.ok(page < batches.length);
+      return Response.json({ items: videoItems(batches[page]), nextPageToken: String(page + 1) });
+    }
+    const batch = url.searchParams.get('id').split(',');
+    seen.push(batch);
+    assert.equal(batch.length, 50);
+    return Response.json({ items: [...batch].reverse().map(id => videoDetails(id)) });
+  };
+  const response = await f.review(auth);
+  assert.equal(response.status, 200);
+  const review = await response.json();
+  assert.deepEqual(seen, batches);
+  assert.equal(review.truncated, true);
+  assert.deepEqual(review.candidates.map(item => item.video), ids);
+  const tooMany = await f.import(auth, review.token, ids);
+  assert.equal(tooMany.status, 400);
+  assert.match((await tooMany.json()).error, /episode limit/);
 });
