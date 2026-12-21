@@ -1,0 +1,37 @@
+name: Verify PR 4b locally
+on:
+  push:
+    branches: [feat/varta-phase-4-4b-series]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run the Worker and D1 fixture suite
+        run: node --test --experimental-sqlite tests/*.test.mjs
+      - name: Verify the series builder and playlist review
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -e
+          npm install --prefix "$RUNNER_TEMP/varta-tools" --no-save wrangler@4.173.1 playwright axe-core
+          node "$RUNNER_TEMP/varta-tools/node_modules/playwright/cli.js" install chromium
+          node "$RUNNER_TEMP/varta-tools/node_modules/wrangler/bin/wrangler.js" dev --local --ip 127.0.0.1 --port 8791 --inspector-port 9240 > "$RUNNER_TEMP/varta-worker.log" 2>&1 &
+          varta_worker_pid=$!
+          trap 'kill "$varta_worker_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8791/admin/; then break; fi
+            sleep 1
+          done
+          VARTA_BROWSER_TOOLS="$RUNNER_TEMP/varta-tools/node_modules" VARTA_SCREENSHOTS="$PWD/screenshots" node .github/verify-pr-4b.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: varta-4b-review-screenshots
+          path: screenshots/

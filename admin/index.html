@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=11">
-  <script type="module" src="/admin/admin.js?v=10"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=12">
+  <script type="module" src="/admin/admin.js?v=11"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -292,6 +292,20 @@
       </div>
     </section>
   </main>
+  <dialog id="playlistDialog" class="ad-dialog" aria-labelledby="playlistHeading">
+    <h2 id="playlistHeading">Import a YouTube playlist</h2>
+    <form id="playlistForm" class="ad-fields">
+      <label>Playlist ID or link <input id="playlistRef" type="text" required maxlength="512"></label>
+      <label>Append to season <input id="playlistSeason" type="number" required min="1" max="50" step="1"></label>
+      <div><button class="ad-btn ad-ghost" type="submit">Review playlist</button></div>
+    </form>
+    <p id="playlistStatus" class="ad-msg" role="status"></p>
+    <div id="playlistResults"></div>
+    <div class="ad-actions">
+      <button id="playlistImport" class="ad-btn" type="button" hidden>Add selected to draft</button>
+      <button id="playlistClose" class="ad-btn ad-ghost" type="button">Close</button>
+    </div>
+  </dialog>
   <dialog id="picker" class="ad-dialog" aria-label="Choose a cover">
     <h2>Choose a cover</h2>
     <div id="pickerGrid" class="ad-grid"></div>

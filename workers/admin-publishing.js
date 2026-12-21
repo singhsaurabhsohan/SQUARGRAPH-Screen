@@ -1,5 +1,6 @@
 import { legacyRows } from '../assets/js/screen-home-layout.js';
 import { verifiedTrailers } from '../assets/js/screen-hero.js';
+import { validateEpisodePositions } from '../assets/js/screen-series-order.js';
 import { uploadFeed } from './analytics-catalogue.js';
 import { auditEntry, previewSessionId, writeAudit } from './admin-access.js';
 import { localCover, normaliseCatalogue, normaliseConfig } from './admin-content.js';
@@ -8,6 +9,7 @@ import {
   draftStatus, digest, nowSeconds, problem, publishingReady, revision, saveDraft, snapshot, stageArtwork, stagePath,
 } from './admin-drafts.js';
 import { publish } from './admin-release.js';
+import { reviewPlaylist, savePlaylist } from './admin-playlists.js';
 import { scheduleStatus, updateSchedule } from './admin-scheduling.js';
 
 export { publishingReady, purgeDrafts } from './admin-drafts.js';
@@ -190,6 +192,16 @@ export async function handlePublishing(request, env, active, route, url) {
       if (!input.content || typeof input.content !== 'object' || Array.isArray(input.content)) throw problem('Invalid draft content.');
       return json(await saveDraft(env, active.email, input, async next => {
         if (route === 'catalogue') {
+          if (Array.isArray(input.content.series)) {
+            try {
+              for (const series of input.content.series) {
+                if (Array.isArray(series?.episodes)) validateEpisodePositions(series.episodes.map(episode => ({
+                  season: episode?.season === undefined ? 1 : episode.season,
+                  number: episode?.number === undefined ? 1 : episode.number,
+                })));
+              }
+            } catch (error) { throw problem(error.message); }
+          }
           next.catalogue = { ...next.catalogue, ...input.content };
           return;
         }
@@ -210,6 +222,8 @@ export async function handlePublishing(request, env, active, route, url) {
     }
     if (request.method === 'POST' && route.startsWith('drafts/')) {
       const input = await inputJson(request);
+      if (route === 'drafts/playlist-review') return json(await reviewPlaylist(env, active, input, url.origin));
+      if (route === 'drafts/playlist-import') return json(await savePlaylist(env, active, input));
       if (route === 'drafts/schedule') {
         return json(await updateSchedule(env, active.email, route.slice('drafts/'.length), input));
       }

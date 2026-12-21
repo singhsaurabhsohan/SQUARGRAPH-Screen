@@ -93,3 +93,11 @@ Use **Homepage** to reorder built-in and custom rows by dragging or using the Mo
 Use **Hero slides** to configure a trailer and optional display start and end times for each slide. Trailer IDs must be embeddable VARTA uploads in the current feed when first saved. The cover remains visible whenever a muted trailer preview is unavailable. Display times are entered in IST and evaluated with the visitor’s clock. For a server-controlled go-live target, use **Scheduled publishing** from PR 3b. The Worker checks schedules every five minutes, and the public site reflects the release after its build finishes.
 
 Save the draft before using **Publishing → Preview width → Open device preview**. Mobile, tablet and desktop preview widths are 320, 768 and 1440 pixels. The Owner’s private preview shows the selected saved revision and records its receipt for approval. Use **Open private preview** to review it in its own tab. PR 4a uses the existing publishing migrations and feed configuration.
+
+## Series builder and playlist import
+
+Use **Series** to add seasons and episodes. Drag their handles or use the Move buttons to order them. An episode can also move to another season. Each series needs unique season and episode number pairs. A new season is saved when it has an episode. Use **Save draft**, then review the saved revision in Publishing before approval.
+
+In **Cloudflare → Workers & Pages → axischronicle → Settings → Variables and Secrets**, select **Production**, click **Add**, choose **Secret**, and save a key restricted to **YouTube Data API v3** as `YOUTUBE_API_KEY`. Use the Google Cloud project where the API is enabled. Manual series editing works when this secret is missing.
+
+Save the series and open **Import YouTube playlist**. Paste a playlist ID or link, choose a season, and review the eligible VARTA videos. The review shows when it reached the four-page limit and flags episodes already in this or another series. Only the selected episodes are appended. Existing episodes in the target series keep their titles, ratings and numbers. A review expires after 15 minutes and must be repeated if the working revision changes. The Worker caches lookups for an hour and allows 20 uncached lookups per UTC day.
