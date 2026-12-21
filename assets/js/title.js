@@ -2,8 +2,8 @@ import { visibleToProfile, viewerState } from './screen-viewer-state.js';
 import { startAt } from './screen-playback.js';
 import { showRatings } from './screen-ratings.js';
 import { library } from './screen-library.js?v=4';
-import { element, saveButton, setTitleContext, showPlayer, viewerReady, youtubeUrl } from './screen.js?v=22';
-import { catalogueResource, relatedTitles, titleEntries, titleUrl, vartaFeed, videoId } from './screen-catalogue.js?v=2';
+import { element, saveButton, setTitleContext, showPlayer, viewerReady, youtubeUrl } from './screen.js?v=23';
+import { catalogueResource, draftPreview, previewCover, previewUrl, relatedTitles, titleEntries, titleUrl, vartaFeed, videoId } from './screen-catalogue.js?v=3';
 import { screenIcon } from './screen-icons.js';
 import { createYouTubeControl } from './screen-youtube.js?v=5';
 
@@ -30,7 +30,7 @@ function textField(selector, value) {
 }
 
 function imageSource(item, size) {
-  const cover = typeof item.cover === 'string' && /^\/assets\/covers\/[\w.-]+\.webp$/.test(item.cover) ? item.cover : '';
+  const cover = previewCover(item.cover) || (typeof item.cover === 'string' && /^\/assets\/covers\/[\w.-]+\.webp$/.test(item.cover) ? item.cover : '');
   const id = item.type === 'series' ? item.show?.episodes[0]?.video : item.id;
   return cover || (videoId.test(id ?? '') ? `https://i.ytimg.com/vi/${id}/${size}.jpg` : '/assets/images/screen-hero.webp');
 }
@@ -71,7 +71,7 @@ function youtubeLink(item, label) {
 function episodeUrl(show, video, time) {
   const query = new URLSearchParams({ s: show.id, e: video });
   if (time !== null && time !== undefined) query.set('t', String(time));
-  return `/series/?${query}`;
+  return previewUrl('/series/', query);
 }
 
 function renderEpisodes(current, entries) {
@@ -147,10 +147,10 @@ function renderTitle(item, { entries, videos, blocked }) {
     if (watch.embeddable === false) controls.append(youtubeLink(watch, 'Watch on YouTube'));
     else controls.append(action(resume ? 'Resume' : 'Play', 'play',
       event => showPlayer(watch, 'videos', source, event.currentTarget, time), true));
-    controls.append(saveButton(watch, 'videos', 'My List'), createYouTubeControl('video', item.id, youtubeLink(watch, 'Like on YouTube')));
+    if (!draftPreview) controls.append(saveButton(watch, 'videos', 'My List'), createYouTubeControl('video', item.id, youtubeLink(watch, 'Like on YouTube')));
   }
 
-  if (navigator.share || navigator.clipboard?.writeText) {
+  if (!draftPreview && (navigator.share || navigator.clipboard?.writeText)) {
     controls.append(action('Share', 'link', async () => {
       const feedback = $('[data-title-share-status]');
       const url = new URL(titleUrl(item.id), location.origin).href;
@@ -170,7 +170,7 @@ function renderTitle(item, { entries, videos, blocked }) {
 
   renderEpisodes(item, entries);
   renderRelated(item, entries);
-  showRatings($('[data-title-ratings]'), item.id);
+  if (!draftPreview) showRatings($('[data-title-ratings]'), item.id);
   $('[data-title-body]').hidden = false;
   $('[data-title-hero]').hidden = false;
   status.hidden = true;

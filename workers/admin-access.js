@@ -25,6 +25,7 @@ async function identifier(env, purpose, value) {
 export const editorId = (env, email) => identifier(env, 'editor', email);
 export const challengeId = (env, email, grant = '') => identifier(env, 'challenge', `${email}:${grant}`);
 export const authRateId = (env, value) => identifier(env, 'rate-limit', value);
+export const previewSessionId = (env, value) => identifier(env, 'preview-session', value);
 
 export async function adminAccess(env, email = '') {
   const owner = Boolean(email) && email === normaliseEmail(env.ADMIN_EMAIL);
@@ -83,26 +84,4 @@ export function writeAudit(db, record, guard = 'always', args = []) {
 
 export function pruneAudit(db, now = Math.floor(Date.now() / 1000)) {
   return db.prepare('DELETE FROM admin_audit WHERE id IN (SELECT id FROM admin_audit WHERE expires_at <= ? ORDER BY expires_at LIMIT 100)').bind(now);
-}
-
-export async function auditedContent(env, active, label, target, execute) {
-  if (!active.ready) return execute();
-  const db = env.VIEWERS;
-  const record = await auditEntry(env, active.email, label, { kind: 'content', value: target }, 'requested');
-  const batch = await db.batch([writeAudit(db, record), pruneAudit(db)]);
-  const id = batch[0].results[0].id;
-  async function finish(outcome) {
-    // GitHub writes cannot be rolled back by D1. Keep the request event
-    // visible if D1 cannot record the result of the external operation.
-    try { await db.prepare('UPDATE admin_audit SET outcome = ? WHERE id = ?').bind(outcome, id).run(); }
-    catch {}
-  }
-  try {
-    const result = await execute();
-    await finish('completed');
-    return result;
-  } catch (error) {
-    await finish('failed');
-    throw error;
-  }
 }

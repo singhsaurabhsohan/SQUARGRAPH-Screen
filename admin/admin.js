@@ -9,6 +9,10 @@ let challenge = '';
 let loginEmail = '';
 let adminRole = null;
 let adminToolsReady = false;
+let publishingEnabled = false;
+let publishingState = null;
+let publishingBusy = false;
+let stagedPaths = new Set();
 let mode = 'auto';
 let settings = { autoplay: true, interval: 6.5 };
 let overrides = {};
@@ -37,8 +41,8 @@ async function api(path, options = {}) {
   const response = await fetch(`/api/admin/${path}`, {
     credentials: 'same-origin',
     ...options,
-    headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
-    body: options.body ? JSON.stringify(options.body) : undefined
+    headers: options.image ? { 'Content-Type': 'image/webp' } : options.body ? { 'Content-Type': 'application/json' } : undefined,
+    body: options.image || (options.body ? JSON.stringify(options.body) : undefined)
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401 && path !== 'verify') { showLogin(); throw new Error('Please sign in again.'); }
@@ -73,26 +77,30 @@ async function toCover(file) {
   canvas.getContext('2d').drawImage(bitmap, (width - w) / 2, (height - h) / 2, w, h);
   for (const quality of [0.86, 0.75, 0.62]) {
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
-    if (blob && blob.size < 1_400_000) return blob;
+    if (blob && blob.size <= 1024 * 1024) return blob;
   }
   throw new Error('This image is too large even after compression');
 }
-const toBase64 = blob => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result).split(',')[1]);
-  reader.onerror = reject;
-  reader.readAsDataURL(blob);
-});
-async function uploadCover(file, name) {
-  say($('status'), 'Uploading cover…');
-  const result = await api('covers', { method: 'POST', body: { name, data: await toBase64(await toCover(file)) } });
-  say($('status'), 'Cover uploaded. It is available in the media library.', 'ok');
-  return result.path;
+function artworkSource(path) {
+  if (stagedPaths.has(path)) return '/api/admin/staged-artwork/' + path.split('/').pop();
+  if (publishingState?.archived?.includes(path)) {
+    return '/api/admin/archived-artwork/' + publishingState.revision + '/' + path.split('/').pop();
+  }
+  return path;
+}
+
+async function uploadCover(file) {
+  if (!publishingState) throw new Error('Load publishing status before staging artwork.');
+  say($('status'), 'Staging cover…');
+  const { path } = await api('covers', { method: 'POST', image: await toCover(file) });
+  stagedPaths.add(path);
+  say($('status'), 'Cover staged. Save the draft to include it in your preview.', 'ok');
+  return path;
 }
 
 // ---- slides editor ----
 function coverBlock(row, index) {
-  const shown = row.cover || row.thumb;
+  const shown = artworkSource(row.cover) || row.thumb;
   const stage = el('div', { class: 'ad-stage' }, shown ? el('img', { src: shown, alt: '' }) : el('div', { class: 'ad-empty' }, 'No cover'));
   stage.append(el('div', { class: 'ad-badge' }, ...(row.labelText ? [el('span', {}, row.labelText)] : []), el('b', {}, row.button || 'Watch')));
   const file = el('input', { type: 'file', accept: 'image/*', hidden: true });
@@ -176,11 +184,16 @@ function render(keepFocus = true) {
 }
 
 function preserveReadOnly() {
-  if (adminRole !== 'editor') return;
-  for (const input of document.querySelectorAll('#app input, #app select, #app textarea')) {
-    if (!input.disabled) {
-      input.disabled = true;
-      input.dataset.editorDisabled = '';
+  const readOnly = adminRole !== 'owner' || !publishingEnabled || !publishingState;
+  for (const panel of ['slides', 'videos', 'series', 'site', 'media']) {
+    for (const input of $(`tab-${panel}`).querySelectorAll('input, select, textarea')) {
+      if (readOnly && !input.disabled) {
+        input.disabled = true;
+        input.dataset.editorDisabled = '';
+      } else if (!readOnly && Object.hasOwn(input.dataset, 'editorDisabled')) {
+        input.disabled = false;
+        delete input.dataset.editorDisabled;
+      }
     }
   }
 }
@@ -189,17 +202,33 @@ function preserveReadOnly() {
 async function loadLibrary(into, onPick) {
   into.replaceChildren(el('p', { class: 'ad-msg' }, 'Loading…'));
   try {
-    const { covers } = await api('covers');
+    const { covers } = await api(publishingEnabled && publishingState ? 'covers?staged=1' : 'covers');
+    for (const item of covers) if (item.staged) stagedPaths.add(item.path);
     if (!covers.length) return into.replaceChildren(el('p', { class: 'ad-msg' }, 'No covers uploaded yet.'));
     into.replaceChildren(...covers.map(item => {
-      const image = el('img', { src: item.path, alt: '', loading: 'lazy' });
+      const image = el('img', { src: artworkSource(item.path), alt: '', loading: 'lazy' });
       const name = item.path.split('/').pop();
       if (onPick) return el('button', { class: 'ad-tile', type: 'button', onclick: () => onPick(item.path) }, image, el('small', {}, name));
-      return el('div', { class: 'ad-tile' }, image, el('small', {}, `${name} (${Math.round(item.size / 1024)} KB)`),
-        ...(adminRole === 'editor' ? [] : [el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: async () => {
-          if (!confirm(`Delete ${name}? Slides using it fall back to the YouTube cover.`)) return;
-          try { await api('covers', { method: 'DELETE', body: { path: item.path } }); for (const row of [...autoRows, ...manualRows]) if (row.cover === item.path) row.cover = ''; say($('status'), 'Cover deleted.', 'ok'); loadLibrary(into); render(); } catch (error) { say($('status'), error.message, 'error'); }
-        } }, 'Delete')]));
+      const buttons = [];
+      if (publishingEnabled && publishingState) {
+        if (item.staged && !publishingState.staged?.includes(item.path)) {
+          buttons.push(el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () =>
+            publishingAction(async () => {
+              await changeDraft('include-artwork', { path: item.path });
+              await loadLibrary(into);
+            }) }, 'Include in draft'));
+        }
+        buttons.push(el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () =>
+          publishingAction(async () => {
+            if (!confirm(item.staged ? 'Discard this unused staged cover?' : 'Mark this cover for removal in the draft?')) return;
+            const result = await api('covers', { method: 'DELETE', body: draftInput({ path: item.path, staged: Boolean(item.staged) }) });
+            if (result.revision) acceptDraft(result);
+            else stagedPaths.delete(item.path);
+            await loadLibrary(into);
+          }) }, item.staged ? 'Discard staged cover' : 'Remove in draft'));
+      }
+      const status = item.staged ? ' · Staged' : publishingState?.removals?.includes(item.path) ? ' · Pending removal' : '';
+      return el('div', { class: 'ad-tile' }, image, el('small', {}, `${name} (${Math.round(item.size / 1024)} KB)${status}`), ...buttons);
     }));
   } catch (error) { into.replaceChildren(el('p', { class: 'ad-msg is-error' }, error.message)); }
 }
@@ -218,9 +247,11 @@ async function loadHistory() {
     box.replaceChildren(...commits.map(c => el('div', { class: 'ad-panel' },
       el('b', {}, c.message), el('small', { class: 'ad-msg' }, new Date(c.date).toLocaleString()),
       el('div', { class: 'ad-actions' },
-        ...(adminRole === 'editor' ? [] : [el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: async () => {
-          try { const { config } = await api(`config?ref=${c.sha}`); applyConfig(config); await refreshAuto(); switchTab('slides'); say($('status'), 'Older version loaded. Press Save to restore it.', 'ok'); } catch (error) { say($('status'), error.message, 'error'); }
-        } }, 'Load into editor')]),
+        ...(publishingEnabled && publishingState ? [el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button',
+          onclick: () => publishingAction(async () => {
+            await changeDraft('restore', { target: c.sha });
+            switchTab('publishing');
+          }) }, 'Restore as draft')] : []),
         el('a', { class: 'ad-btn ad-ghost ad-small', href: c.url, target: '_blank', rel: 'noopener' }, 'View on GitHub')))));
   } catch (error) { box.replaceChildren(el('p', { class: 'ad-msg is-error' }, error.message)); }
 }
@@ -306,7 +337,7 @@ function renderSeries() {
     const published = el('input', { type: 'checkbox', checked: item.published !== false });
     published.addEventListener('change', () => { item.published = published.checked; });
     const cover = el('div', { class: 'ad-cover' },
-      el('div', { class: 'ad-stage' }, item.cover ? el('img', { src: item.cover, alt: '' }) : el('div', { class: 'ad-empty' }, 'Uses first episode')),
+      el('div', { class: 'ad-stage' }, item.cover ? el('img', { src: artworkSource(item.cover), alt: '' }) : el('div', { class: 'ad-empty' }, 'Uses first episode')),
       el('div', { class: 'ad-cover-actions' },
         el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => file.click() }, 'Upload'),
         el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => openPicker({ get cover() { return item.cover; }, set cover(v) { item.cover = v; renderSeries(); } }) }, 'Library'),
@@ -333,15 +364,114 @@ function renderSeries() {
         el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { if (confirm(`Delete the series "${item.title || 'Untitled'}"?`)) { seriesList.splice(index, 1); renderSeries(); } } }, 'Delete series'))));
   }));
 }
+function draftInput(fields = {}) {
+  if (!publishingState) throw new Error('Load publishing status before editing.');
+  return { revision: publishingState.revision, base: publishingState.base, ...fields };
+}
+
+function acceptDraft(data) {
+  publishingState = { ...publishingState, ...data };
+  for (const path of data.staged ?? []) stagedPaths.add(path);
+}
+
+async function refreshDraft() {
+  const data = await api('drafts');
+  stagedPaths = new Set(data.staged);
+  acceptDraft(data);
+  applyConfig(data.config);
+  seriesList = data.catalogue.series;
+  await refreshAuto();
+  renderPublishing();
+}
+
+async function changeDraft(command, fields = {}) {
+  const result = await api(`drafts/${command}`, { method: 'POST', body: draftInput(fields) });
+  acceptDraft(result);
+  if (result.config) {
+    applyConfig(result.config);
+    seriesList = result.catalogue.series;
+    await refreshAuto();
+  }
+  renderPublishing();
+}
+
+function renderPublishing() {
+  const current = publishingState;
+  const draft = current?.revision;
+  const job = current?.job;
+  const stale = Boolean(draft && current.base !== current.live);
+  const preview = $('previewDraft');
+  preview.hidden = !draft;
+  if (draft) preview.href = `/admin/preview/?revision=${encodeURIComponent(draft)}`;
+  $('approveDraft').hidden = !draft || current.approved || Boolean(job) || stale;
+  $('publishDraft').hidden = !job && (!draft || !current.approved || stale);
+  $('publishDraft').textContent = job ? 'Retry publication' : 'Publish now';
+  $('rebaseDraft').hidden = !stale || Boolean(job);
+  $('recoveryPanel').hidden = !current?.recovery || Boolean(job);
+  $('restoreVersions').textContent = current?.recovery
+    ? `Current ${current.live.slice(0, 8)} · Previous ${current.recovery.slice(0, 8)}` : '';
+  $('publishVersion').textContent = draft ? `Revision ${draft.slice(0, 8)} · Based on ${current.base.slice(0, 8)}` : '';
+  say($('publishingStatus'), !current ? 'Publishing status is unavailable. Refresh to try again.' :
+    job ? 'A publication is pending. Retry to finish it.' :
+    stale ? 'Live content has changed. Rebase the draft and open a new preview.' :
+    !draft ? 'Save changes in Hero slides, Videos, Series or Site to start a draft.' :
+    current.approved ? 'This revision is approved and ready to publish.' : 'Open the private preview, then approve this revision.');
+}
+
+async function publishingAction(action) {
+  if (publishingBusy) return;
+  publishingBusy = true;
+  const controls = [...document.querySelectorAll('#tab-publishing button:not([hidden])')];
+  controls.forEach(button => { button.disabled = true; });
+  try { await action(); }
+  catch (error) {
+    say($('publishingStatus'), error.message, 'error');
+    say($('status'), error.message, 'error');
+  } finally {
+    publishingBusy = false;
+    controls.forEach(button => { button.disabled = false; });
+  }
+}
+
+$('reloadDraft').addEventListener('click', () => publishingAction(refreshDraft));
+$('approveDraft').addEventListener('click', () => publishingAction(async () => {
+  await api('drafts/approve', { method: 'POST', body: draftInput() });
+  publishingState.approved = true;
+  renderPublishing();
+  $('publishDraft').focus();
+}));
+$('rebaseDraft').addEventListener('click', () => publishingAction(() => changeDraft('rebase')));
+$('publishDraft').addEventListener('click', () => publishingAction(async () => {
+  const job = publishingState.job;
+  try {
+    const recovery = job?.restore_source;
+    await api(recovery ? 'drafts/recover' : 'drafts/publish', { method: 'POST', body: recovery
+      ? { target: recovery, base: job.base, confirmation: 'Restore previous live version' } : draftInput() });
+  } catch (error) { await refreshDraft().catch(() => {}); throw error; }
+  await refreshDraft();
+  say($('publishingStatus'), 'Published to GitHub. The live site will update after its build finishes.', 'ok');
+}));
+$('recoverLive').addEventListener('click', () => publishingAction(async () => {
+  if (!confirm(`Restore the previous live version ${publishingState.recovery.slice(0, 8)} now?`)) return;
+  try {
+    await api('drafts/recover', { method: 'POST', body: {
+      target: publishingState.recovery, base: publishingState.live, confirmation: 'Restore previous live version',
+    } });
+  } catch (error) { await refreshDraft().catch(() => {}); throw error; }
+  await refreshDraft();
+  say($('publishingStatus'), 'Previous live version restored. The site will update after its build finishes.', 'ok');
+}));
+
 async function saveSeries() {
   if (seriesList.some(item => !item.title?.trim())) return say($('status'), 'Every series needs a title.', 'error');
   $('save').disabled = true;
   say($('status'), 'Saving series…');
   try {
-    const { catalogue } = await api('catalogue', { method: 'PUT', body: { series: seriesList.map(item => ({ ...item, year: Number(item.year) || 0 })) } });
-    seriesList = catalogue.series;
+    const data = await api('catalogue', { method: 'PUT', body: draftInput({ content: { series: seriesList.map(item => ({ ...item, year: Number(item.year) || 0 })) } }) });
+    acceptDraft(data);
+    seriesList = data.catalogue.series;
     renderSeries();
-    say($('status'), 'Saved. The site rebuilds in about 1 to 2 minutes, then the Series row updates.', 'ok');
+    say($('status'), 'Series draft saved. Preview it from Publishing.', 'ok');
   } catch (error) { say($('status'), error.message, 'error'); } finally { $('save').disabled = false; }
 }
 
@@ -358,19 +488,20 @@ async function save() {
   $('save').disabled = true;
   say($('status'), 'Saving…');
   try {
-    const { config } = await api('config', { method: 'PUT', body: {
+    const data = await api('config', { method: 'PUT', body: draftInput({ content: {
       mode, autoplay: $('autoplay').checked, interval: Number($('interval').value) || 6.5, shade: Number($('shade').value) || 100, overrides: next,
       slides: manualRows.map(({ title, label, cover, link, button, focus, enabled, from, to }) => ({ title, label, cover, link, button, focus, enabled, from, to })),
       announcement: { enabled: $('annOn').checked, text: $('annText').value, link: $('annLink').value, from: $('annFrom').value, to: $('annTo').value },
       social: { instagram: $('socIg').value, facebook: $('socFb').value },
       sections: Object.fromEntries(['Latest', 'Popular', 'Playlists'].map(key => [key.toLowerCase(), { show: $(`sec${key}Show`).checked, title: $(`sec${key}Title`).value }])),
       hiddenVideos: [...site.hidden], pinnedVideos: site.pinned
-    } });
-    applyConfig(config);
+    } }) });
+    acceptDraft(data);
+    applyConfig(data.config);
     await refreshAuto();
     renderVideos();
     renderOverview();
-    say($('status'), 'Saved. The site rebuilds in about 1 to 2 minutes, then the hero updates.', 'ok');
+    say($('status'), 'Draft saved. Preview it from Publishing.', 'ok');
   } catch (error) {
     say($('status'), error.message, 'error');
   } finally {
@@ -399,7 +530,7 @@ function switchTab(name) {
     tab.tabIndex = current ? 0 : -1;
     $(`tab-${tab.dataset.tab}`).hidden = !current;
   }
-  const editable = adminRole === 'owner' && ['slides', 'videos', 'series', 'site'].includes(name);
+  const editable = adminRole === 'owner' && publishingEnabled && Boolean(publishingState) && ['slides', 'videos', 'series', 'site'].includes(name);
   $('bar').hidden = !editable;
   $('add').hidden = !editable || name !== 'slides' || mode !== 'manual';
   if (name === 'overview') renderOverview();
@@ -407,6 +538,7 @@ function switchTab(name) {
   if (name === 'series') loadSeries();
   if (name === 'media') loadLibrary($('library'));
   if (name === 'history') loadHistory();
+  if (name === 'publishing') renderPublishing();
   if (adminRole === 'owner' && adminToolsReady && ownerTabs.has(name)) adminTools.load(name);
   preserveReadOnly();
 }
@@ -456,6 +588,9 @@ function showLogin() {
   seriesList = null;
   adminRole = null;
   adminToolsReady = false;
+  publishingEnabled = false;
+  publishingState = null;
+  stagedPaths.clear();
   loginEmail = '';
   $('app').hidden = true;
   $('signOut').hidden = true;
@@ -472,21 +607,31 @@ async function showApp(info) {
   }
   adminRole = info.role;
   adminToolsReady = Boolean(info.adminToolsReady);
+  publishingEnabled = adminRole === 'owner' && Boolean(info.publishingReady);
+  publishingState = null;
+  stagedPaths.clear();
   $('app').dataset.role = adminRole;
   $('adminAccess').textContent = adminRole === 'editor' ? 'Editor · Read-only access' :
     adminToolsReady ? 'Owner' : 'Owner · Apply migration 0002 to enable Editors, viewer data tools, and audit.';
   for (const tab of tabs) if (ownerTabs.has(tab.dataset.tab)) tab.hidden = adminRole !== 'owner' || !adminToolsReady;
-  $('save').hidden = adminRole !== 'owner';
-  $('addSeries').hidden = adminRole !== 'owner';
-  $('libUploadBtn').hidden = adminRole !== 'owner';
+  $('open-publishing').hidden = !publishingEnabled;
+  $('save').hidden = !publishingEnabled;
+  $('addSeries').hidden = !publishingEnabled;
+  $('libUploadBtn').hidden = !publishingEnabled;
+  if (adminRole === 'owner' && adminToolsReady && !publishingEnabled) {
+    $('adminAccess').textContent = 'Owner · Apply migration 0004 to enable draft publishing.';
+  }
   $('libUpload').hidden = true;
   say($('status'), 'Loading…');
   $('login').hidden = true;
   $('app').hidden = false;
   $('signOut').hidden = false;
-  const { config } = await api('config');
-  applyConfig(config);
-  await refreshAuto();
+  if (publishingEnabled) await refreshDraft().catch(error => say($('publishingStatus'), error.message, 'error'));
+  if (!publishingState) {
+    const { config } = await api('config');
+    applyConfig(config);
+    await refreshAuto();
+  }
   switchTab('overview');
   say($('status'), '');
 }
@@ -542,7 +687,7 @@ $('libUploadBtn').addEventListener('click', () => $('libUpload').click());
 $('libUpload').addEventListener('change', async event => {
   const file = event.target.files[0];
   if (!file) return;
-  try { await uploadCover(file, file.name.replace(/\.[^.]+$/, '')); loadLibrary($('library')); } catch (error) { say($('status'), error.message, 'error'); }
+  try { await uploadCover(file); loadLibrary($('library')); } catch (error) { say($('status'), error.message, 'error'); }
   event.target.value = '';
 });
 

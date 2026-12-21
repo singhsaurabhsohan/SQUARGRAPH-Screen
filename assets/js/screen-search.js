@@ -1,7 +1,7 @@
 import { viewerState, visibleToProfile } from './screen-viewer-state.js';
 import { findTitles, isNewRelease, searchEntries, searchFilters } from './screen-discovery.js?v=2';
 import { searchHistory } from './screen-search-history.js?v=1';
-import { titleUrl } from './screen-catalogue.js?v=2';
+import { titleUrl } from './screen-catalogue.js?v=3';
 import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=2';
 
 function element(tag, className, text) {

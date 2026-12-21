@@ -13,6 +13,7 @@ const oldSchema = `CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT UNIQUE, c
 CREATE TABLE viewer_data (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER);
 CREATE TABLE login_codes (email TEXT, requested_at INTEGER);`;
 const phase3 = await readFile(new URL('../migrations/0001_viewer_profiles_and_ratings.sql', import.meta.url), 'utf8');
+const publishing = await readFile(new URL('../migrations/0004_drafts_and_publishing.sql', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../migrations/0002_admin_roles_and_audit.sql', import.meta.url), 'utf8');
 
 function fixture(t, migrated = true) {
@@ -22,6 +23,7 @@ function fixture(t, migrated = true) {
   if (migrated) {
     db.exec(migration);
     db.exec(migration);
+    db.exec(publishing);
   }
   t.after(() => db.close());
   function statement(sql, args = []) {
@@ -61,6 +63,7 @@ function fixture(t, migrated = true) {
     }
     const parsed = new URL(address);
     github.push([parsed.pathname, init.method ?? 'GET']);
+    if (parsed.pathname.endsWith('/git/ref/heads/main')) return Response.json({ object: { sha: 'a'.repeat(40) } });
     if (parsed.pathname.endsWith('/commits')) return Response.json([]);
     if (parsed.pathname.endsWith('/contents/assets/covers')) return Response.json([]);
     if (init.method === 'PUT' || init.method === 'DELETE') return Response.json({});
@@ -82,13 +85,14 @@ function fixture(t, migrated = true) {
   return { db, env, mail, github, call, post, signIn };
 }
 
-test('Owner sign-in and existing settings writes work before migration 0002', async t => {
+test('Owner sign-in and settings reads work before migration 0002', async t => {
   const { signIn, call, post } = fixture(t, false);
   const cookie = await signIn(owner);
   assert.deepEqual(await (await call('session', { cookie })).json(), {
-    ready: true, signedIn: true, adminToolsReady: false, role: 'owner',
+    ready: true, signedIn: true, adminToolsReady: false, publishingReady: false, role: 'owner',
   });
-  assert.equal((await post('config', { mode: 'auto' }, cookie, 'PUT')).status, 200);
+  assert.equal((await call('config', { cookie })).status, 200);
+  assert.equal((await post('config', { mode: 'auto' }, cookie, 'PUT')).status, 503);
   assert.equal((await call('editors', { cookie })).status, 503);
 });
 
@@ -316,9 +320,9 @@ test('ordinary activity expires after 90 days, viewer audits after 12 months, an
   f.db.prepare(`INSERT INTO admin_audit (occurred_at, expires_at, action, outcome, actor_mask, actor_hash)
     VALUES (0, 1, 'expired', 'completed', 'o***', 'test-fixture')`).run();
   assert.deepEqual((await (await f.call('audit', { cookie })).json()).events, []);
-  assert.equal((await f.post('config', { mode: 'auto' }, cookie, 'PUT')).status, 200);
+  assert.equal((await f.post('config', { revision: null, base: 'a'.repeat(40), content: { mode: 'auto' } }, cookie, 'PUT')).status, 200);
   const { events } = await (await f.call('audit', { cookie })).json();
-  assert.equal(events[0].action, 'config.update');
+  assert.equal(events[0].action, 'draft.save');
   assert.equal(events[0].outcome, 'completed');
   assert.equal(f.db.prepare("SELECT COUNT(*) AS count FROM admin_audit WHERE action = 'expired'").get().count, 0);
 });

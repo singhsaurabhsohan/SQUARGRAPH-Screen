@@ -6,8 +6,18 @@ const seriesId = /^[a-z0-9-]{1,80}$/;
 const vartaId = 'UCwUs6lYQBYzfP1yheQXip4A';
 const pending = new Map();
 const array = value => Array.isArray(value) ? value : [];
+const previewElement = typeof document === 'undefined' ? null : document.getElementById('varta-draft-preview');
+export const draftPreview = previewElement ? JSON.parse(previewElement.textContent) : null;
+export const previewCover = path => draftPreview &&
+  /^\/api\/admin\/(?:staged-artwork\/draft-[0-9a-f-]{36}\.webp|archived-artwork\/[0-9a-f-]{36}\/[\w.-]+\.(?:webp|png|jpg))$/.test(path ?? '') ? path : '';
+export function previewUrl(path, query = new URLSearchParams()) {
+  if (draftPreview) query.set('revision', draftPreview.revision);
+  return `${draftPreview ? '/admin/preview' : ''}${path}?${query}`;
+}
 
 export function catalogueResource(path, timeout = 6000) {
+  if (draftPreview && path === '/assets/data/covers.json') return Promise.resolve(draftPreview.config);
+  if (draftPreview && path === '/assets/data/catalogue.json') return Promise.resolve(draftPreview.catalogue);
   if (!pending.has(path)) {
     const request = fetch(path, { signal: AbortSignal.timeout(timeout) }).then(response => {
       if (!response.ok) throw new Error('Catalogue unavailable');
@@ -127,5 +137,5 @@ export function watchRanks(videos) {
 }
 
 export function titleUrl(id) {
-  return `/title/?id=${encodeURIComponent(id)}`;
+  return previewUrl('/title/', new URLSearchParams({ id }));
 }

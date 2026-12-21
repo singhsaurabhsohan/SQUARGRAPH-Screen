@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=8">
-  <script type="module" src="/admin/admin.js?v=7"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=9">
+  <script type="module" src="/admin/admin.js?v=8"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -43,6 +43,7 @@
         <button role="tab" data-tab="site" aria-selected="false">Site</button>
         <button role="tab" data-tab="media" aria-selected="false">Media library</button>
         <button role="tab" data-tab="history" aria-selected="false">History</button>
+        <button role="tab" data-tab="publishing" aria-selected="false" hidden>Publishing</button>
         <button role="tab" data-tab="editors" aria-selected="false" hidden>Editors</button>
         <button role="tab" data-tab="viewers" aria-selected="false" hidden>Viewers</button>
         <button role="tab" data-tab="audit" aria-selected="false" hidden>Audit</button>
@@ -153,7 +154,7 @@
       <div id="tab-media" hidden>
         <div class="ad-panel">
           <h1>Media library</h1>
-          <p>Cover images stored in the site. Upload new ones here or from a slide. Deleting a cover that a slide uses makes that slide fall back to its YouTube cover.</p>
+          <p>Browse live and staged covers. Uploads and live-cover removals go through draft publishing.</p>
           <div><input id="libUpload" type="file" accept="image/*" hidden><button id="libUploadBtn" class="ad-btn" type="button">Upload cover</button></div>
         </div>
         <div id="library" class="ad-grid"></div>
@@ -162,9 +163,29 @@
       <div id="tab-history" hidden>
         <div class="ad-panel">
           <h1>History</h1>
-          <p>Recent saves of the hero settings. Load an older version into the editor, then press Save to bring it back.</p>
+          <p>Review recent changes and restore an earlier version to a draft.</p>
         </div>
         <div id="history" class="ad-rows"></div>
+      </div>
+
+      <div id="tab-publishing" hidden>
+        <section class="ad-panel" aria-labelledby="publishingHeading">
+          <h1 id="publishingHeading">Publishing</h1>
+          <p id="publishingStatus" class="ad-msg" role="status"></p>
+          <div class="ad-actions">
+            <a id="previewDraft" class="ad-btn ad-ghost" target="_blank" rel="noopener" hidden>Open private preview</a>
+            <button id="approveDraft" class="ad-btn ad-ghost" type="button" hidden>Approve revision</button>
+            <button id="publishDraft" class="ad-btn" type="button" hidden>Publish now</button>
+            <button id="rebaseDraft" class="ad-btn ad-ghost" type="button" hidden>Rebase draft</button>
+            <button id="reloadDraft" class="ad-btn ad-ghost" type="button">Refresh publishing status</button>
+          </div>
+          <p class="ad-msg" id="publishVersion"></p>
+        </section>
+        <section class="ad-panel ad-tool-section" id="recoveryPanel" aria-labelledby="restoreHeading" hidden>
+          <h2 id="restoreHeading">Live recovery</h2>
+          <p id="restoreVersions" class="ad-msg"></p>
+          <button id="recoverLive" class="ad-btn ad-danger" type="button">Restore previous live version</button>
+        </section>
       </div>
 
       <div id="tab-editors" hidden>
@@ -225,7 +246,7 @@
       <div class="ad-bar" id="bar">
         <button id="add" class="ad-btn ad-ghost" type="button" hidden>Add slide</button>
         <span id="status" class="ad-msg" role="status"></span>
-        <button id="save" class="ad-btn" type="button">Save changes</button>
+        <button id="save" class="ad-btn" type="button">Save draft</button>
       </div>
     </section>
   </main>
