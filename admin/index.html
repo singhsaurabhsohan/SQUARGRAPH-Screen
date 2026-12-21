@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=10">
-  <script type="module" src="/admin/admin.js?v=9"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=11">
+  <script type="module" src="/admin/admin.js?v=10"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -40,6 +40,7 @@
         <button role="tab" data-tab="slides" aria-selected="false">Hero slides</button>
         <button role="tab" data-tab="videos" aria-selected="false">Videos</button>
         <button role="tab" data-tab="series" aria-selected="false">Series</button>
+        <button role="tab" data-tab="homepage" aria-selected="false" hidden>Homepage</button>
         <button role="tab" data-tab="site" aria-selected="false">Site</button>
         <button role="tab" data-tab="media" aria-selected="false">Media library</button>
         <button role="tab" data-tab="history" aria-selected="false">History</button>
@@ -107,6 +108,15 @@
         </div>
         <div id="seriesRows" class="ad-rows"></div>
         <datalist id="feedVideos"></datalist>
+      </div>
+
+      <div id="tab-homepage" hidden>
+        <div class="ad-panel">
+          <h1>Homepage</h1>
+          <p>Reorder and hide rows. Add custom rows from recent uploads, published series, and playlists. Save changes to a draft, then open its preview from Publishing.</p>
+          <p id="homeStatus" class="ad-msg" role="status"></p>
+        </div>
+        <div id="homeBuilder" class="ad-rows"></div>
       </div>
 
       <div id="tab-site" hidden>
@@ -180,6 +190,19 @@
             <button id="reloadDraft" class="ad-btn ad-ghost" type="button">Refresh publishing status</button>
           </div>
           <p class="ad-msg" id="publishVersion"></p>
+          <div id="deviceControls" class="ad-actions ad-device-controls" hidden>
+            <label>Preview width
+              <select id="deviceWidth">
+                <option value="320">Mobile (320 px)</option>
+                <option value="768">Tablet (768 px)</option>
+                <option value="1440">Desktop (1440 px)</option>
+              </select>
+            </label>
+            <button id="openDevicePreview" type="button" class="ad-btn ad-ghost">Open device preview</button>
+          </div>
+          <div id="deviceShell" class="ad-device-shell" hidden>
+            <iframe id="deviceFrame" title="Private preview of the saved homepage revision"></iframe>
+          </div>
         </section>
 
         <section class="ad-panel ad-tool-section" id="schedulePanel" aria-labelledby="scheduleHeading">

@@ -1,3 +1,4 @@
+import { setupDevicePreview, setupHomepageBuilder } from './admin-homepage.js';
 import { setupAdminTools } from './admin-tools.js?v=1';
 import { setupAdminAnalytics } from './admin-analytics.js';
 import { setupAdminScheduling } from './admin-scheduling.js';
@@ -50,6 +51,19 @@ async function api(path, options = {}) {
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
+
+const homepageBuilder = setupHomepageBuilder({
+  el, root: $('homeBuilder'), status: $('homeStatus'), announce: say,
+  getPins: () => site.pinned,
+  updatePins: pins => { site.pinned = pins; },
+  onVisibilityChange: (row, visible) => {
+    const control = $(`sec${row[0].toUpperCase() + row.slice(1)}Show`);
+    if (control) control.checked = visible;
+  },
+});
+const setDeviceRevision = setupDevicePreview({
+  select: $('deviceWidth'), open: $('openDevicePreview'), shell: $('deviceShell'), frame: $('deviceFrame'),
+});
 
 function youtubeId(value) {
   const textValue = String(value || '').trim();
@@ -174,6 +188,13 @@ function render(keepFocus = true) {
           el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', disabled: index === manualRows.length - 1, onclick: () => { [manualRows[index + 1], manualRows[index]] = [manualRows[index], manualRows[index + 1]]; render(); } }, 'Move down'),
           el('button', { class: 'ad-btn ad-ghost ad-small', type: 'button', onclick: () => { if (confirm('Delete this slide?')) { manualRows.splice(index, 1); render(); } } }, 'Delete')));
     }
+    fields.append(
+      field('Trailer YouTube ID', tag(bound(row, 'trailer', { type: 'text', maxLength: 11 }), 'tr'),
+        'Optional. Use a recent VARTA upload that YouTube allows to be embedded.'),
+      el('div', { class: 'ad-pair' },
+        field('Start time (IST)', tag(bound(row, 'startsAt', { type: 'datetime-local' }), 'st')),
+        field('End time (IST)', tag(bound(row, 'endsAt', { type: 'datetime-local' }), 'et'))),
+    );
     const off = row.kind === 'auto' ? row.hidden : row.enabled === false;
     return el('div', { class: `ad-row${off ? ' is-off' : ''}` }, coverBlock(row, index), fields);
   }));
@@ -259,14 +280,17 @@ async function loadHistory() {
 
 // ---- data ----
 let feed = [];
+let feedPlaylists = [];
 async function loadFeed() {
   try {
     const response = await fetch('/api/uploads', { signal: AbortSignal.timeout(15000) });
     const { channels } = await response.json();
-    feed = (channels.find(c => c.id === 'UCwUs6lYQBYzfP1yheQXip4A')?.videos ?? [])
+    const channel = channels.find(c => c.id === 'UCwUs6lYQBYzfP1yheQXip4A');
+    feedPlaylists = (channel?.playlists ?? []).filter(item => /^[\w-]{10,100}$/.test(item.id) && item.title);
+    feed = (channel?.videos ?? [])
       .filter(v => v.embeddable !== false && videoIdPattern.test(v.id) && v.title)
       .sort((a, b) => (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0));
-  } catch { feed = []; }
+  } catch { feed = []; feedPlaylists = []; }
 }
 async function refreshAuto() {
   if (!feed.length) await loadFeed();
@@ -274,7 +298,8 @@ async function refreshAuto() {
   autoRows = feed.slice(0, 8).map(v => {
     const own = overrides[v.id] || {};
     return { kind: 'auto', id: v.id, title: v.title, thumb: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
-      cover: own.cover || '', link: own.link || '', button: own.button || '', hidden: own.hidden === true, focus: own.focus || 'center' };
+      cover: own.cover || '', link: own.link || '', button: own.button || '', hidden: own.hidden === true, focus: own.focus || 'center',
+      trailer: own.trailer || '', startsAt: own.startsAt || '', endsAt: own.endsAt || '' };
   });
   render();
 }
@@ -284,6 +309,7 @@ function applyConfig(config) {
   overrides = config.overrides || {};
   manualRows = (config.slides || []).map(s => ({ kind: 'manual', title: s.title || '', label: s.label || '', link: s.link || '', button: s.button || '',
     cover: s.cover || '', focus: s.focus || 'center', enabled: s.enabled !== false, from: s.from || '', to: s.to || '',
+    trailer: s.trailer || '', startsAt: s.startsAt || '', endsAt: s.endsAt || '',
     thumb: youtubeId(s.link) ? `https://i.ytimg.com/vi/${youtubeId(s.link)}/hqdefault.jpg` : '' }));
   document.querySelector(`input[name=mode][value=${mode}]`).checked = true;
   $('autoplay').checked = settings.autoplay;
@@ -300,6 +326,7 @@ function applyConfig(config) {
   }
   site.hidden = new Set(config.hiddenVideos || []);
   site.pinned = [...(config.pinnedVideos || [])];
+  homepageBuilder.load(config);
 }
 
 // ---- series ----
@@ -405,6 +432,8 @@ function renderPublishing() {
   const stale = Boolean(draft && current.base !== current.live);
   const preview = $('previewDraft');
   preview.hidden = !draft;
+  $('deviceControls').hidden = !draft;
+  setDeviceRevision(draft);
   if (draft) preview.href = `/admin/preview/?revision=${encodeURIComponent(draft)}`;
   $('approveDraft').hidden = !draft || current.approved || Boolean(job) || stale;
   const scheduled = adminScheduling.blocked();
@@ -419,7 +448,7 @@ function renderPublishing() {
     scheduled ? 'A schedule is pending. Cancel it before publishing immediately.' :
     job ? 'A publication is pending. Retry to finish it.' :
     stale ? 'Live content has changed. Rebase the draft and open a new preview.' :
-    !draft ? 'Save changes in Hero slides, Videos, Series or Site to start a draft.' :
+    !draft ? 'Save changes in Homepage, Hero slides, Videos, Series or Site to start a draft.' :
     current.approved ? 'This revision is approved and ready to publish.' : 'Open the private preview, then approve this revision.');
   adminScheduling.render();
 }
@@ -487,6 +516,12 @@ async function saveSeries() {
   } catch (error) { say($('status'), error.message, 'error'); } finally { $('save').disabled = false; }
 }
 
+function sectionSettings() {
+  return Object.fromEntries(['Latest', 'Popular', 'Playlists'].map(key => [
+    key.toLowerCase(), { show: $(`sec${key}Show`).checked, title: $(`sec${key}Title`).value },
+  ]));
+}
+
 async function save() {
   if (activeTab === 'series') return saveSeries();
   const list = mode === 'auto' ? autoRows : manualRows;
@@ -496,22 +531,28 @@ async function save() {
   if (manualRows.some(row => !row.title.trim())) return say($('status'), 'Every manual slide needs a title.', 'error');
   if (mode === 'manual' && !manualRows.some(row => row.enabled !== false)) return say($('status'), 'Turn on at least one slide, or switch to Automatic.', 'error');
   const next = { ...overrides };
-  for (const row of autoRows) next[row.id] = { cover: row.cover, link: row.link.trim(), button: row.button.trim(), hidden: row.hidden, focus: row.focus };
+  for (const row of autoRows) {
+    const { cover, link, button, hidden, focus, trailer, startsAt, endsAt } = row;
+    next[row.id] = { cover, link: link.trim(), button: button.trim(), hidden, focus, trailer, startsAt, endsAt };
+  }
+  const sections = sectionSettings();
   $('save').disabled = true;
   say($('status'), 'Saving…');
   try {
     const data = await api('config', { method: 'PUT', body: draftInput({ content: {
       mode, autoplay: $('autoplay').checked, interval: Number($('interval').value) || 6.5, shade: Number($('shade').value) || 100, overrides: next,
-      slides: manualRows.map(({ title, label, cover, link, button, focus, enabled, from, to }) => ({ title, label, cover, link, button, focus, enabled, from, to })),
+      slides: manualRows.map(({ title, label, cover, link, button, focus, enabled, from, to, trailer, startsAt, endsAt }) =>
+        ({ title, label, cover, link, button, focus, enabled, from, to, trailer, startsAt, endsAt })),
       announcement: { enabled: $('annOn').checked, text: $('annText').value, link: $('annLink').value, from: $('annFrom').value, to: $('annTo').value },
       social: { instagram: $('socIg').value, facebook: $('socFb').value },
-      sections: Object.fromEntries(['Latest', 'Popular', 'Playlists'].map(key => [key.toLowerCase(), { show: $(`sec${key}Show`).checked, title: $(`sec${key}Title`).value }])),
+      sections, ...homepageBuilder.content(sections),
       hiddenVideos: [...site.hidden], pinnedVideos: site.pinned
     } }) });
     acceptDraft(data);
     applyConfig(data.config);
     await refreshAuto();
     renderVideos();
+    if (activeTab === 'homepage') renderHomepage();
     renderOverview();
     say($('status'), 'Draft saved. Preview it from Publishing.', 'ok');
   } catch (error) {
@@ -542,11 +583,12 @@ function switchTab(name) {
     tab.tabIndex = current ? 0 : -1;
     $(`tab-${tab.dataset.tab}`).hidden = !current;
   }
-  const editable = adminRole === 'owner' && publishingEnabled && Boolean(publishingState) && ['slides', 'videos', 'series', 'site'].includes(name);
+  const editable = adminRole === 'owner' && publishingEnabled && Boolean(publishingState) && ['slides', 'videos', 'series', 'site', 'homepage'].includes(name);
   $('bar').hidden = !editable;
   $('add').hidden = !editable || name !== 'slides' || mode !== 'manual';
   if (name === 'overview') renderOverview();
   if (name === 'videos') renderVideos();
+  if (name === 'homepage') renderHomepage();
   if (name === 'series') loadSeries();
   if (name === 'media') loadLibrary($('library'));
   if (name === 'history') loadHistory();
@@ -578,6 +620,15 @@ function renderOverview() {
   if (adminRole === 'owner') adminAnalytics.load();
 }
 
+function renderHomepage() {
+  homepageBuilder.syncVisibility(sectionSettings());
+  homepageBuilder.syncChoices({
+    videos: feed.filter(item => !site.hidden.has(item.id)), playlists: feedPlaylists,
+    series: (seriesList ?? []).filter(item => item.published !== false && item.id),
+  });
+  homepageBuilder.render();
+}
+
 function renderVideos() {
   const box = $('videoRows');
   if (!feed.length) return box.replaceChildren(el('p', { class: 'ad-panel' }, 'The video feed is not available right now.'));
@@ -598,6 +649,8 @@ function renderVideos() {
 }
 
 function showLogin() {
+  setDeviceRevision(null);
+  homepageBuilder.clear();
   adminScheduling.clear();
   adminTools.clear();
   adminAnalytics.clear();
@@ -632,6 +685,7 @@ async function showApp(info) {
     adminToolsReady ? 'Owner' : 'Owner · Apply migration 0002 to enable Editors, viewer data tools, and audit.';
   for (const tab of tabs) if (ownerTabs.has(tab.dataset.tab)) tab.hidden = adminRole !== 'owner' || !adminToolsReady;
   $('open-publishing').hidden = !publishingEnabled;
+  $('open-homepage').hidden = !publishingEnabled;
   $('save').hidden = !publishingEnabled;
   $('addSeries').hidden = !publishingEnabled;
   $('libUploadBtn').hidden = !publishingEnabled;

@@ -22,8 +22,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/assets/css/axis-editorial.css?v=20261213-axis-social">
-  <link rel="stylesheet" href="/assets/css/screen.css?v=26">
-  <script type="module" src="/assets/js/screen.js?v=23"></script>
+  <link rel="stylesheet" href="/assets/css/screen.css?v=27">
+  <script type="module" src="/assets/js/screen.js?v=24"></script>
 </head>
 <body class="screen-browse">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -56,13 +56,14 @@
         <div class="screen-hero-copy">
           <div data-showcase-intro>
             <h2>VARTA</h2>
-            <a href="#latest" class="screen-button screen-button--primary"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#play"></use></svg>Browse videos</a>
+            <a href="#latest" data-nav-section="latest" class="screen-button screen-button--primary"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#play"></use></svg>Browse videos</a>
           </div>
           <div data-showcase-content hidden>
             <p class="screen-showcase-meta" data-showcase-meta></p>
             <h2 data-showcase-title></h2>
             <div class="screen-showcase-actions">
               <button class="screen-button screen-button--primary" type="button" data-showcase-play><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#play"></use></svg><span data-showcase-play-label>Watch</span></button>
+              <span data-showcase-trailer hidden></span>
             </div>
           </div>
           <div class="screen-feature-controls" data-showcase-controls role="group" aria-label="Choose a featured release" hidden></div>
@@ -78,6 +79,7 @@
           <a class="screen-button screen-button--outline screen-mark-button" data-social="facebook" href="https://www.facebook.com/watchvarta" target="_blank" rel="noopener noreferrer" aria-label="VARTA on Facebook" title="VARTA on Facebook"><svg class="screen-icon" aria-hidden="true"><use href="/assets/icons/screen.svg#facebook"></use></svg></a>
         </div>
       </div>
+      <div data-home-rows>
     <section class="screen-media" id="continue" data-home-shelf data-continue-shelf aria-labelledby="screen-continue-title" hidden>
       <div class="screen-section-heading"><h2 id="screen-continue-title">Continue Watching</h2></div>
       <div class="screen-shelf" data-screen-results></div>
@@ -135,6 +137,7 @@
       <div class="screen-section-heading"><h2 id="coming-soon-title">Coming Soon</h2></div>
       <div class="screen-shelf" data-screen-results></div>
     </section>
+      </div>
     </div>
   </main>
   <footer class="axis-footer screen-footer">

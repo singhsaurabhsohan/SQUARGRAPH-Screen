@@ -32,10 +32,10 @@ export function enablePreview(target, id, title) {
     window.addEventListener('blur', stopPreview);
   }
   target.addEventListener('pointerenter', event => {
-    if (event.pointerType !== 'mouse' || !inputMode.matches || document.hidden) return;
+    if (event.pointerType !== 'mouse' || !inputMode.matches || document.hidden || navigator.connection?.saveData) return;
     stopPreview();
     pending = setTimeout(() => {
-      if (!target.isConnected || !inputMode.matches || document.hidden) return;
+      if (!target.isConnected || !inputMode.matches || document.hidden || navigator.connection?.saveData) return;
       const rect = target.getBoundingClientRect();
       const width = 360;
       const height = 205;

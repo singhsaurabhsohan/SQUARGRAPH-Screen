@@ -35,6 +35,7 @@ function fixture(t, scheduled = false) {
     head: initial, atRef: [], commits: new Map(), trees: new Map(), blobs: new Map(), gitMutations: [],
     failPush: false, lostPatchResponse: false, rejectPatch: false, moveBeforePatch: false, denyCommit: false,
     mails: [], mailCodes: [], beforePatch: null,
+    uploads: [], feedStatus: 200,
     config: { version: 2, mode: 'auto' },
     catalogue: { version: 1, series: [], titles: [{ id: 'abcdefghijk', title: 'Original' }], upcoming: [] },
   };
@@ -73,6 +74,11 @@ function fixture(t, scheduled = false) {
       const job = db.prepare("SELECT email_status, email_attempts FROM admin_scheduled_publications WHERE email_status = 'pending'").get();
       assert.ok(job?.email_attempts, 'email must be recorded as pending before sending');
       return Response.json({}, { status: h.mailCodes.shift() ?? 200 });
+    }
+    if (url.hostname === 'squargraph-screen.vercel.app') {
+      assert.equal(url.pathname, '/api/uploads');
+      assert.equal(init.headers.Origin, origin);
+      return Response.json({ channels: h.uploads }, { status: h.feedStatus });
     }
     assert.equal(url.hostname, 'api.github.com');
     const body = init.body ? JSON.parse(init.body) : null;
@@ -530,4 +536,50 @@ test('failure email stops after three attempts and remains visible in Publishing
   assert.deepEqual([history[0].emailStatus, history[0].emailAttempts], ['failed', 3]);
   assert.equal(f.h.mails.length, 3);
   assert.equal(new Set(f.h.mails.map(mail => mail.key)).size, 1);
+});
+
+test('home layout and verified trailers are saved, published together, and bound to the exact private preview', async t => {
+  const f = fixture(t);
+  const auth = await f.cookie();
+  const varta = { id: 'UCwUs6lYQBYzfP1yheQXip4A', videos: [{ id: 'abcdefghijk', title: 'VARTA', embeddable: true, embedVerified: false }] };
+  f.h.uploads = [varta, { id: 'another-channel', videos: [{ id: '12345678901', embeddable: true, embedVerified: true }] }];
+  const title = '<em>VARTA & friends</em>';
+  const homepage = { order: ['row-favorites', 'latest'], hidden: ['playlists'],
+    rows: [{ id: 'row-favorites', title, items: [{ type: 'videos', id: 'abcdefghijk' }] }] };
+  const config = { homepage, pinnedVideos: ['abcdefghijk'], mode: 'manual', slides: [{
+    title: 'Featured', trailer: 'abcdefghijk', startsAt: '2027-02-01T10:00', endsAt: '2027-02-03T10:00',
+  }] };
+  assert.equal((await f.save(auth, { ...config, slides: [{ title: 'Wrong channel', trailer: '12345678901' }] })).status, 400);
+  assert.equal((await f.save(auth, config)).status, 400);
+  varta.videos[0].embedVerified = true;
+  f.h.feedStatus = 503;
+  assert.equal((await f.save(auth, config)).status, 503);
+  f.h.feedStatus = 200;
+  const saved = await f.save(auth, config);
+  assert.equal(saved.status, 200);
+  const first = await saved.json();
+  const preview = await f.preview(first.revision, auth);
+  const html = await preview.text();
+  assert.ok(!html.includes(title));
+  const data = JSON.parse(/id="varta-draft-preview">(.*?)<\/script>/s.exec(html)[1]);
+  assert.equal(data.revision, first.revision);
+  assert.equal(data.config.homepage.rows[0].title, title);
+  assert.equal(data.config.sections.playlists.show, false);
+  assert.deepEqual(data.config.slides[0], first.config.slides[0]);
+  assert.equal((await f.preview(first.revision)).status, 401);
+
+  const later = await f.save(auth, { ...first.config, homepage: { ...homepage, hidden: ['latest'] } }, first);
+  assert.equal(later.status, 200);
+  const current = await later.json();
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: current.revision })).status, 409);
+  assert.match(await (await f.preview(first.revision, auth)).text(), new RegExp(first.revision));
+  await f.preview(current.revision, auth);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: current.revision })).status, 200);
+  assert.equal((await f.api('drafts/publish', auth, 'POST', { revision: current.revision, base: current.base })).status, 200);
+  const files = f.h.gitMutations.find(([path]) => path === 'git/trees')[1].tree;
+  const file = files.find(file => file.path === 'assets/data/covers.json');
+  const blob = f.h.blobs.get(file.sha);
+  const written = JSON.parse(Buffer.from(blob.content, 'base64').toString('utf8'));
+  assert.deepEqual(written.homepage, current.config.homepage);
+  assert.deepEqual(written.slides, current.config.slides);
 });

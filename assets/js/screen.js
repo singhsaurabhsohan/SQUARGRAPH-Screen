@@ -1,8 +1,10 @@
+import { curatedItems, homeLayout } from './screen-home-layout.js';
+import { nextHeroBoundary, slideIsActive, verifiedTrailers } from './screen-hero.js';
 import { viewerState, visibleToProfile } from './screen-viewer-state.js';
 import { shareAction, startAt } from './screen-playback.js';
 import { setupSearch } from './screen-search.js?v=3';
 import { isNewRelease } from './screen-discovery.js?v=2';
-import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=2';
+import { enablePreview, stopPreview, verifiedPreview } from './screen-preview.js?v=3';
 import { upcomingTeasers } from './screen-schedule.js?v=1';
 import { library, trackPlayback } from './screen-library.js?v=4';
 import { browseVideos, catalogueResource, draftPreview, previewCover, hiddenVideoIds, playlistId, publishedSeries, titleEntries, titleUrl, vartaFeed, videoId, watchRanks } from './screen-catalogue.js?v=3';
@@ -28,6 +30,7 @@ let editorial;
 let blocked = new Set();
 let publicTitles = new Map();
 let scheduleTimer;
+let heroActivationTimer;
 let sharedTitle = new URLSearchParams(location.search);
 let featuredVideoId;
 let latestVideoId;
@@ -107,6 +110,7 @@ export function showPlayer(item, type, source, trigger, start = null) {
       player.querySelector('[data-player-youtube]')?.disposeYouTube?.();
       player.replaceChildren();
       updateLibraryShelves();
+      renderShowcase(catalogue[0]);
       (lastTrigger?.isConnected ? lastTrigger : document.querySelector('[data-screen-library]'))?.focus();
     });
     document.body.append(player);
@@ -125,9 +129,12 @@ export function showPlayer(item, type, source, trigger, start = null) {
   close.addEventListener('click', () => player.close());
   header.append(title, close);
   const embed = element('iframe', 'screen-player-frame');
-  const trailer = type === 'trailer';
+  const heroTrailer = type === 'hero-trailer';
+  const trailer = heroTrailer || type === 'trailer';
   const isVideo = type === 'videos' || trailer;
-  const embedUrl = new URL(isVideo ? `${yt}/embed/${item.id}` : `${yt}/embed/videoseries?list=${item.id}`);
+  const embedOrigin = heroTrailer ? 'https://www.youtube-nocookie.com' : yt;
+  const embedUrl = new URL(isVideo ? `${embedOrigin}/embed/${item.id}` : `${yt}/embed/videoseries?list=${item.id}`);
+  if (heroTrailer) embedUrl.search = new URLSearchParams({ autoplay: '0', mute: '1', playsinline: '1' });
   const resume = isVideo && !trailer ? library.position(item) : 0;
   if (isVideo && !trailer) {
     embedUrl.searchParams.set('enablejsapi', '1');
@@ -403,24 +410,28 @@ const focusPositions = { top: 'center 12%', bottom: 'center 85%' };
 function heroSlides(videos) {
   const config = heroConfig ?? {};
   const today = todayIst();
+  const now = Date.now();
   const buttonText = value => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 20) : 'Watch');
   const manual = config.mode === 'manual' && Array.isArray(config.slides)
-    ? config.slides.filter(slide => slide && typeof slide.title === 'string' && slide.title.trim() && slide.enabled !== false
-      && !(slide.from && today < slide.from) && !(slide.to && today > slide.to)
+    ? config.slides.map((slide, index) => ({ ...slide, key: `manual-${index}` })).filter(slide =>
+      typeof slide.title === 'string' && slide.title.trim() && slideIsActive(slide, now, today)
       && !blocked.has(youtubeIdFrom(slide.link))).slice(0, 12) : [];
   if (manual.length) {
     return manual.map((slide, index) => {
       const link = typeof slide.link === 'string' ? slide.link.trim() : '';
       const id = youtubeIdFrom(link) || `slide-${index + 1}`;
       return { id, title: slide.title.trim(), label: typeof slide.label === 'string' ? slide.label.trim() : '',
-        cover: localCover(slide.cover), link, button: buttonText(slide.button), focus: slide.focus, channel: 'VARTA' };
+        cover: localCover(slide.cover), link, button: buttonText(slide.button), focus: slide.focus,
+        trailer: slide.trailer, key: slide.key, channel: 'VARTA' };
     });
   }
   const overrides = config.overrides && typeof config.overrides === 'object' ? config.overrides : {};
-  return videos.filter(item => !overrides[item.id]?.hidden && !blocked.has(youtubeIdFrom(overrides[item.id]?.link))).slice(0, slideCount).map((item, index) => {
+  return videos.filter(item => slideIsActive(overrides[item.id] ?? {}, now, today) &&
+    !blocked.has(youtubeIdFrom(overrides[item.id]?.link))).slice(0, slideCount).map((item, index) => {
     const own = overrides[item.id] ?? {};
     return { ...item, label: index === 0 ? 'Latest release' : 'Recent release', cover: localCover(own.cover),
-      link: typeof own.link === 'string' ? own.link.trim() : '', button: buttonText(own.button), focus: own.focus };
+      link: typeof own.link === 'string' ? own.link.trim() : '', button: buttonText(own.button), focus: own.focus,
+      trailer: own.trailer, key: item.id };
   });
 }
 
@@ -437,6 +448,12 @@ function watchSlide(item, trigger) {
 
 function renderShowcase(channel) {
   if (!showcase || player?.open) return;
+  clearTimeout(heroActivationTimer);
+  const now = Date.now();
+  const boundary = nextHeroBoundary(heroConfig, now);
+  if (Number.isFinite(boundary)) {
+    heroActivationTimer = setTimeout(() => renderShowcase(catalogue[0]), Math.min(2_147_000_000, Math.max(1, boundary - now)));
+  }
   const intro = showcase.querySelector('[data-showcase-intro]');
   const content = showcase.querySelector('[data-showcase-content]');
   const controls = showcase.querySelector('[data-showcase-controls]');
@@ -447,7 +464,10 @@ function renderShowcase(channel) {
     .map(item => ({ ...item, channel: 'VARTA' })).sort(latestFirst);
   const features = heroSlides(videos).filter(item =>
     visibleToProfile(publicTitles.get(youtubeIdFrom(item.link) || item.id)));
+  const trailers = verifiedTrailers(videos);
+  const trailerSlot = showcase.querySelector('[data-showcase-trailer]');
   if (!features.length) {
+    trailerSlot?.replaceChildren();
     intro.hidden = false;
     content.hidden = true;
     controls.hidden = true;
@@ -459,10 +479,12 @@ function renderShowcase(channel) {
     return;
   }
   const latest = features[0];
-  const signature = JSON.stringify(features.map(item => [item.id, item.title, item.thumbnail, item.cover, item.link, item.label, item.button, item.focus, heroConfig?.interval, heroConfig?.autoplay]));
+  const signature = JSON.stringify(features.map(item => [item.key, item.id, item.title, item.thumbnail, item.cover, item.link, item.label, item.button,
+    item.focus, trailers.get(item.trailer)?.id, trailers.get(item.trailer)?.title, heroConfig?.interval, heroConfig?.autoplay]));
   if (controls.dataset.signature === signature) return;
-  if (latestVideoId !== latest.id || !features.some(item => item.id === featuredVideoId)) featuredVideoId = latest.id;
-  latestVideoId = latest.id;
+  stopPreview();
+  if (latestVideoId !== latest.key || !features.some(item => item.key === featuredVideoId)) featuredVideoId = latest.key;
+  latestVideoId = latest.key;
   controls.dataset.signature = signature;
 
   const meta = showcase.querySelector('[data-showcase-meta]');
@@ -509,7 +531,8 @@ function renderShowcase(channel) {
   });
 
   function select(item) {
-    featuredVideoId = item.id;
+    if (item.key !== featuredVideoId) stopPreview();
+    featuredVideoId = item.key;
     const index = features.indexOf(item);
     meta.textContent = item.label;
     meta.hidden = !item.label;
@@ -519,12 +542,25 @@ function renderShowcase(channel) {
     const buttonLabel = play.querySelector('[data-showcase-play-label]');
     if (buttonLabel) buttonLabel.textContent = item.button;
     play.onclick = () => watchSlide(item, play);
+    if (trailerSlot) {
+      const trailer = trailers.get(item.trailer);
+      trailerSlot.replaceChildren();
+      trailerSlot.hidden = !trailer;
+      if (trailer) {
+        const button = element('button', 'screen-button screen-button--outline', 'Trailer');
+        button.type = 'button';
+        button.setAttribute('aria-label', `Play trailer for ${item.title}`);
+        button.addEventListener('click', () => showPlayer(trailer, 'hero-trailer', youtubeUrl(trailer, 'videos'), button));
+        enablePreview(button, trailer.id, trailer.title);
+        trailerSlot.append(button);
+      }
+    }
     buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
     slides.forEach((slide, i) => slide.classList.toggle('is-active', i === index));
   }
   function advance() {
     if (document.hidden || player?.open) return;
-    select(features[(features.indexOf(features.find(item => item.id === featuredVideoId)) + 1) % features.length]);
+    select(features[(features.indexOf(features.find(item => item.key === featuredVideoId)) + 1) % features.length]);
   }
   function restart() {
     clearInterval(slideTimer);
@@ -553,7 +589,7 @@ function renderShowcase(channel) {
   controls.hidden = features.length < 2;
   content.hidden = false;
   intro.hidden = true;
-  select(features.find(item => item.id === featuredVideoId));
+  select(features.find(item => item.key === featuredVideoId));
   restart();
 }
 
@@ -589,11 +625,94 @@ function setupShelf(section) {
     next.setAttribute('aria-label', `Browse more in ${label.textContent}`);
   }
   shelf.addEventListener('scroll', update, { passive: true });
-  new ResizeObserver(update).observe(shelf);
+  const observer = new ResizeObserver(update);
+  observer.observe(shelf);
+  update.disconnect = () => observer.disconnect();
   return update;
 }
 
 const shelfUpdates = new Map([...document.querySelectorAll('[data-home-shelf]')].map(section => [section, setupShelf(section)]));
+
+const homeContainer = document.querySelector('[data-home-rows]');
+const customShelves = new Map();
+
+function renderHomeRows(source) {
+  if (!homeContainer) return;
+  let layout;
+  try {
+    layout = homeLayout(heroConfig?.homepage, heroConfig?.sections);
+  } catch {
+    layout = homeLayout(undefined, heroConfig?.sections);
+  }
+  const rows = new Map(Array.from(homeContainer.children, section => [section.id, section]));
+  const hidden = new Set(layout.hidden);
+  const series = publishedSeries(editorial, blocked, source?.videos).filter(item =>
+    visibleToProfile(publicTitles.get('series:' + item.id)) &&
+    item.episodes.some(episode => visibleToProfile(publicTitles.get(episode.video))));
+  const byId = items => new Map(items.map(item => [item.id, { ...item, channel: 'VARTA' }]));
+  const sources = {
+    videos: byId([...(source?.videos ?? []), ...[...publicTitles.values()].filter(item => item.type === 'video')]
+      .filter(item => !blocked.has(item.id) && visibleToProfile(publicTitles.get(item.id)))),
+    series: byId(series),
+    playlists: byId(viewerState.ageLimit ? [] : (source?.playlists ?? []).filter(item =>
+      playlistId.test(item?.id ?? '') && typeof item.title === 'string')),
+  };
+  for (const [id, section] of customShelves) {
+    if (layout.rows.some(row => row.id === id)) continue;
+    shelfUpdates.get(section)?.disconnect();
+    shelfUpdates.delete(section);
+    customShelves.delete(id);
+    section.remove();
+    rows.delete(id);
+  }
+  for (const row of layout.rows) {
+    let section = customShelves.get(row.id);
+    if (!section) {
+      section = element('section', 'screen-media');
+      section.id = row.id;
+      section.dataset.homeShelf = '';
+      const heading = element('h2', '', row.title);
+      heading.id = row.id + '-title';
+      section.setAttribute('aria-labelledby', heading.id);
+      const head = element('div', 'screen-section-heading');
+      head.append(heading);
+      const results = element('div', 'screen-shelf');
+      results.dataset.screenResults = '';
+      section.append(head, results);
+      shelfUpdates.set(section, setupShelf(section));
+      customShelves.set(row.id, section);
+    }
+    const heading = section.querySelector('h2');
+    if (heading.textContent !== row.title) heading.textContent = row.title;
+    const results = section.querySelector('[data-screen-results]');
+    const entries = curatedItems(row, sources);
+    section.hidden = !entries.length;
+    const signature = JSON.stringify(entries);
+    if (results.dataset.signature !== signature) {
+      results.replaceChildren(...entries.map(({ item, type }) => {
+        const show = type === 'series' ? { ...item, episodes: item.episodes.filter(episode =>
+          visibleToProfile(publicTitles.get(episode.video))) } : null;
+        if (!show) return renderCard(item, type, 'h3');
+        const card = seriesCard(show);
+        card.append(saveButton(item, type));
+        return card;
+      }));
+      results.dataset.signature = signature;
+    }
+    rows.set(row.id, section);
+  }
+  layout.order.forEach((id, index) => {
+    const section = rows.get(id);
+    if (!section) return;
+    section.toggleAttribute('data-admin-off', hidden.has(id));
+    for (const link of document.querySelectorAll(`[data-nav-section="${id}"]`)) {
+      link.toggleAttribute('data-admin-off', hidden.has(id));
+    }
+    const current = homeContainer.children[index];
+    if (current !== section) homeContainer.insertBefore(section, current ?? null);
+    if (customShelves.has(id)) shelfUpdates.get(section)?.();
+  });
+}
 
 function safeHttps(value) {
   try {
@@ -682,6 +801,13 @@ function setupLibrary() {
 
   toggle.hidden = false;
   toggle.addEventListener('click', () => { renderLibrary(); dialog.showModal(); });
+  for (const shortcut of document.querySelectorAll('a[href="#my-list"]')) {
+    shortcut.addEventListener('click', event => {
+      if (!document.getElementById('my-list')?.hasAttribute('data-admin-off')) return;
+      event.preventDefault();
+      toggle.click();
+    });
+  }
   dialog.addEventListener('close', () => { if (!player?.open) toggle.focus(); });
   document.addEventListener('screen-library-change', event => {
     updateLibraryShelves();
@@ -837,6 +963,7 @@ async function refresh() {
       source.playlists = [];
     }
     renderSeries(source);
+    renderHomeRows(source);
     renderUpcoming();
     updateLibraryShelves();
     renderShowcase(source);
@@ -858,6 +985,7 @@ if (sections.length) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     renderUpcoming();
+    renderShowcase(catalogue[0]);
     if (Date.now() - lastRefresh >= refreshDelay) refresh();
   });
 }
