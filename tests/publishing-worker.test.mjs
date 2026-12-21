@@ -1,15 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import worker from '../workers/screen.js';
 import { sign } from '../workers/admin.js';
 import { editorId } from '../workers/admin-access.js';
-import { moveLiveRef } from '../workers/admin-github.js';
 
 const origin = 'https://watch.example.test';
 const initial = 'a'.repeat(40);
@@ -28,7 +24,7 @@ function fixture(t) {
   t.mock.method(Date, 'now', () => now * 1000);
   const h = {
     head: initial, atRef: [], commits: new Map(), trees: new Map(), blobs: new Map(), gitMutations: [],
-    failPush: false, denyCommit: false,
+    failPush: false, lostPatchResponse: false, rejectPatch: false, moveBeforePatch: false, denyCommit: false,
     config: { version: 2, mode: 'auto' },
     catalogue: { version: 1, series: [], titles: [{ id: 'abcdefghijk', title: 'Original' }], upcoming: [] },
   };
@@ -62,19 +58,28 @@ function fixture(t) {
   t.mock.method(globalThis, 'fetch', async (input, init = {}) => {
     const url = new URL(input);
     const path = url.pathname.replace('/repos/singhsaurabhsohan/SQUARGRAPH-Screen/', '');
-    if (url.hostname === 'github.com') {
-      const command = Buffer.from(init.body).toString().split('\0')[0];
-      const [expected, next, ref] = command.slice(4).split(' ');
-      assert.deepEqual([expected, ref], [h.head, 'refs/heads/main']);
+    assert.equal(url.hostname, 'api.github.com');
+    const body = init.body ? JSON.parse(init.body) : null;
+    if (path === 'git/refs/heads/main' && init.method === 'PATCH') {
+      const next = body.sha;
+      assert.deepEqual(body, { sha: next, force: false });
+      assert.deepEqual(h.commits.get(next).parents, [h.head]);
       h.atRef.push(next);
       if (h.failPush) {
         h.failPush = false;
         throw new Error('Timed out before the branch moved');
       }
+      if (h.moveBeforePatch) h.head = '9'.repeat(40);
+      if (h.moveBeforePatch || h.rejectPatch) {
+        return Response.json({ message: 'Update rejected' }, { status: 422 });
+      }
       h.head = next;
-      return new Response('000eunpack ok\n0017ok refs/heads/main\n0000');
+      if (h.lostPatchResponse) {
+        h.lostPatchResponse = false;
+        throw new Error('Timed out after the branch moved');
+      }
+      return Response.json({ object: { sha: h.head } });
     }
-    const body = init.body ? JSON.parse(init.body) : null;
     if (init.method === 'POST') h.gitMutations.push([path, body]);
     if (path === 'git/ref/heads/main') return Response.json({ object: { sha: h.head } });
     if (path.startsWith('contents/assets/data/')) {
@@ -248,41 +253,60 @@ test('expiry purges unapproved drafts, and GitHub permission errors preserve app
   assert.equal((await (await f.api('drafts', auth)).json()).approved, true);
 });
 
-test('Git receive-pack rejects a concurrent ref change under its ref lock', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'varta-ref-test-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  await mkdir(join(dir, 'repo'));
-  const repo = join(dir, 'repo');
-  const git = (args, input) => {
-    const result = spawnSync('git', args, { cwd: repo, input,
-      env: { ...process.env, GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'test@example.test',
-        GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'test@example.test' } });
-    assert.equal(result.status, 0, result.stderr.toString());
-    return result.stdout;
-  };
-  git(['init', '--bare', '--quiet']);
-  const tree = git(['mktree'], '').toString().trim();
-  const commit = (message, base) => git(['commit-tree', tree, '-m', message, ...(base ? ['-p', base] : [])]).toString().trim();
-  const base = commit('base');
-  const next = commit('next', base);
-  const rival = commit('rival', base);
-  const read = () => git(['rev-parse', 'refs/heads/main']).toString().trim();
-  git(['update-ref', 'refs/heads/main', base]);
-  let race = true;
-  t.mock.method(globalThis, 'fetch', async (input, init = {}) => {
-    const url = new URL(input);
-    if (url.hostname === 'github.com') {
-      if (race) git(['update-ref', 'refs/heads/main', rival, base]);
-      return new Response(git(['receive-pack', '--stateless-rpc', '.'], Buffer.from(init.body)));
-    }
-    return Response.json(url.pathname.includes('/git/ref/') ? { object: { sha: read() } } : { parents: [{ sha: base }] });
-  });
-  assert.equal(await moveLiveRef({ GITHUB_TOKEN: 'fixture' }, base, next), false);
-  assert.equal(read(), rival);
-  race = false;
-  git(['update-ref', 'refs/heads/main', base, rival]);
-  assert.equal(await moveLiveRef({ GITHUB_TOKEN: 'fixture' }, base, next), true);
-  assert.equal(read(), next);
+test('REST 422 after a concurrent live update requires a fresh review', async t => {
+  const f = fixture(t);
+  const auth = await f.cookie();
+  const draft = await (await f.save(auth, { announcement: { text: 'Review this change' } })).json();
+  assert.equal((await f.preview(draft.revision, auth)).status, 200);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 200);
+
+  f.h.moveBeforePatch = true;
+  const result = await f.api('drafts/publish', auth, 'POST', { revision: draft.revision });
+  assert.equal(result.status, 409);
+  assert.match((await result.json()).error, /Live content changed/);
+  assert.equal(f.h.head, '9'.repeat(40));
+  assert.equal(f.h.atRef.length, 1);
+  const status = await (await f.api('drafts', auth)).json();
+  assert.equal(status.revision, draft.revision);
+  assert.equal(status.approved, false);
+  assert.equal(status.job, null);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 409);
+  assert.equal(f.db.prepare("SELECT outcome FROM admin_audit WHERE action = 'draft.publish'").get().outcome, 'failed');
+});
+
+test('REST 422 requires another preview even when the ref still shows the original SHA', async t => {
+  const f = fixture(t);
+  const auth = await f.cookie();
+  const draft = await (await f.save(auth, { announcement: { text: 'Review this change' } })).json();
+  assert.equal((await f.preview(draft.revision, auth)).status, 200);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 200);
+
+  f.h.rejectPatch = true;
+  const result = await f.api('drafts/publish', auth, 'POST', { revision: draft.revision });
+  assert.equal(result.status, 409);
+  assert.match((await result.json()).error, /Live content changed/);
+  assert.equal(f.h.head, initial);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 409);
+  assert.equal((await f.preview(draft.revision, auth)).status, 200);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 200);
+});
+
+test('retry recognizes a REST update that succeeded before its response timed out', async t => {
+  const f = fixture(t);
+  const auth = await f.cookie();
+  const draft = await (await f.save(auth, { announcement: { text: 'Publish once' } })).json();
+  assert.equal((await f.preview(draft.revision, auth)).status, 200);
+  assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: draft.revision })).status, 200);
+
+  f.h.lostPatchResponse = true;
+  assert.equal((await f.api('drafts/publish', auth, 'POST', { revision: draft.revision })).status, 503);
+  const updated = f.h.head;
+  assert.notEqual(updated, initial);
+  const retry = await f.api('drafts/publish', auth, 'POST', { revision: draft.revision });
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), { commit: updated });
+  assert.deepEqual(f.h.atRef, [updated]);
+  assert.equal(f.h.gitMutations.filter(([path]) => path === 'git/commits').length, 1);
 });
 
 test('a saved edit needs a new preview, and the revision cap evicts superseded unapproved drafts', async t => {

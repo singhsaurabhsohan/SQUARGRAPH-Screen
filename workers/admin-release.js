@@ -109,8 +109,9 @@ async function settle(db, job, success) {
       .bind(success ? 'completed' : 'failed', job.audit_id),
     success ? db.prepare('UPDATE admin_publications SET completed_at = ? WHERE id = ? AND completed_at IS NULL').bind(completed, job.id)
       : db.prepare('DELETE FROM admin_publications WHERE id = ? AND completed_at IS NULL').bind(job.id),
-    ...(success && job.revision ? [
+    ...(job.revision ? [
       db.prepare('UPDATE admin_draft_revisions SET approved_at = NULL WHERE id = ?').bind(job.revision),
+      ...(!success ? [db.prepare('DELETE FROM admin_preview_receipts WHERE revision = ?').bind(job.revision)] : []),
     ] : []),
   ]);
 }
@@ -139,7 +140,7 @@ export async function publish(env, actor, input, restore = false) {
     live = await liveHead(env);
     if (!await containsCommit(env, live, job.prepared)) {
       await settle(db, job, false);
-      throw problem('Live content changed. Review and approve a rebased draft.', 409);
+      throw problem('Live content changed. Review the draft against the live version, then preview and approve it again.', 409);
     }
   }
   await settle(db, job, true);

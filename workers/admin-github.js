@@ -67,51 +67,18 @@ export async function containsCommit(env, current, prepared) {
   return comparison.status === 'ahead' || comparison.status === 'identical';
 }
 
-function packet(line) {
-  return `${(encoder.encode(line).length + 4).toString(16).padStart(4, '0')}${line}`;
-}
-
-function reportStatus(bytes) {
-  const result = [];
-  const decoder = new TextDecoder();
-  for (let i = 0; i + 4 <= bytes.length;) {
-    const prefix = decoder.decode(bytes.slice(i, i + 4));
-    if (!/^[0-9a-f]{4}$/.test(prefix)) break;
-    const length = Number.parseInt(prefix, 16);
-    if (!length) break;
-    if (length < 4 || i + length > bytes.length) break;
-    result.push(decoder.decode(bytes.slice(i + 4, i + length)).trimEnd());
-    i += length;
-  }
-  return result;
-}
-
 export async function moveLiveRef(env, base, next) {
   if (!gitSha.test(base) || !gitSha.test(next)) throw new Error('Invalid publish commit.');
   const commit = await gh(env, `git/commits/${next}`);
   if (commit.parents?.length !== 1 || commit.parents[0].sha !== base) throw new Error('The prepared commit is not a fast-forward.');
   if (await liveHead(env) !== base) return false;
-  // receive-pack compares the expected old SHA under its ref lock. The GitHub
-  // REST update-ref endpoint has no expected-old-SHA parameter.
-  const ref = `refs/heads/${BRANCH}`;
-  const command = encoder.encode(packet(`${base} ${next} ${ref}\0report-status\n`) + '0000');
-  // The Git Data API already stored all objects. This is a valid empty Git pack.
-  const emptyPack = Uint8Array.from('5041434b0000000200000000029d08823bd8a8eab510ad6ac75c823cfd3ed31e'.match(/../g),
-    byte => Number.parseInt(byte, 16));
-  const body = new Uint8Array(command.length + emptyPack.length);
-  body.set(command);
-  body.set(emptyPack, command.length);
-  const response = await fetch(`https://github.com/${REPO}.git/git-receive-pack`, {
-    method: 'POST', redirect: 'error', body,
-    headers: {
-      Authorization: `Basic ${btoa(`x-access-token:${env.GITHUB_TOKEN}`)}`,
-      'Content-Type': 'application/x-git-receive-pack-request',
-      Accept: 'application/x-git-receive-pack-result',
-    },
-  });
-  if (!response.ok) throw Object.assign(new Error('GitHub refused the branch update.'), { status: response.status });
-  const result = reportStatus(new Uint8Array(await response.arrayBuffer()));
-  if (result[0] === 'unpack ok' && result.includes(`ok ${ref}`)) return true;
-  if (await liveHead(env) !== base) return false;
-  throw Object.assign(new Error('GitHub did not allow the branch update.'), { status: 403 });
+  try {
+    await gh(env, `git/refs/heads/${BRANCH}`, {
+      method: 'PATCH', body: JSON.stringify({ sha: next, force: false }),
+    });
+    return true;
+  } catch (error) {
+    if (error.status === 422) return false;
+    throw error;
+  }
 }
