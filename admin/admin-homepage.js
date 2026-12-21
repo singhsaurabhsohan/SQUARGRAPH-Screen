@@ -34,7 +34,7 @@ export function setupHomepageBuilder({ el, root, status, announce, getPins, upda
       const target = index + direction;
       const node = button('Move ' + word, () => { if (target >= 0 && target < list.length) apply(index, target, control); });
       node.dataset.builderFocus = control;
-      node.setAttribute('aria-label', 'Move ' + label + ' ' + word);
+      node.setAttribute('aria-label', 'Move ' + word + ' for ' + label);
       node.setAttribute('aria-disabled', String(target < 0 || target >= list.length));
       return node;
     });

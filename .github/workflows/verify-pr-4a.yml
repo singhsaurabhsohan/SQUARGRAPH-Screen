@@ -83,14 +83,17 @@ jobs:
             });
             return { context, page, errors };
           }
+          const layoutFailures = [];
           async function capture(page, errors, width, name) {
             await page.evaluate(() => document.fonts.ready);
             await page.screenshot({path:'screenshots/'+name+'-'+width+'.png',fullPage:true});
-            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width,name);
+            const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+            if (scrollWidth !== width) layoutFailures.push({ name,width,scrollWidth });
             await page.evaluate(axe);
             const violations = await page.evaluate(() => window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));
-            assert.deepEqual(violations.violations.map(x=>({id:x.id,nodes:x.nodes.map(n=>n.target)})),[],name);
-            assert.deepEqual(errors,[],name);
+            if (violations.violations.length || errors.length) layoutFailures.push({name,width,errors,
+              axe:violations.violations.map(x=>({id:x.id,nodes:x.nodes.map(n=>n.target)}))});
+            if (layoutFailures.length) console.log('BROWSER_LAYOUT_FAILURES', JSON.stringify(layoutFailures.at(-1)));
             console.log('RESPONSIVE_CHECK',name,width);
           }
           try {
@@ -117,7 +120,7 @@ jobs:
               const tab = page.getByRole('tab',{name:'Homepage',exact:true});
               await tab.focus();
               await tab.press('Enter');
-              const move = page.getByRole('button',{name:'Move Curated stories & films down',exact:true});
+              const move = page.getByRole('button',{name:'Move down for Curated stories & films',exact:true});
               await move.focus();
               await move.press('Enter');
               assert.equal(await page.locator('.ad-builder-rows > li').first().locator('h2').textContent(),'Latest');
@@ -178,6 +181,7 @@ jobs:
               console.log('TRAILER_CHECK',variant);
               await context.close();
             }
+            assert.deepEqual(layoutFailures,[]);
           } finally { await browser.close(); }
           JS
       - uses: actions/upload-artifact@v4
