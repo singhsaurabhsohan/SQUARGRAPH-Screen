@@ -139,7 +139,7 @@ try {
     await added.getByRole('button',{name:'Move episode',exact:true}).click();
     const moved = page.locator('.ad-series-season').filter({has:page.getByRole('heading',{name:'Season 5',exact:true})}).locator('li.ad-episode').last();
     assert.equal(await moved.getByLabel('Video',{exact:true}).inputValue(),ids[4]);
-    await page.goto(base+'/privacy/',{waitUntil:'domcontentloaded'});
+    await page.goto(base+'/privacy/',{waitUntil:'load'});
     await page.getByText(/For Owner playlist imports/).waitFor();
     await capture(page,errors,width,'privacy');
     await context.close();
