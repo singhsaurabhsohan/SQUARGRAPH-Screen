@@ -21,7 +21,7 @@ export async function scheduleStatus(db) {
   if (!await schedulerReady(db)) return { available: false, paused: false, pending: null, history: [] };
   const [settings, jobs] = await Promise.all([
     db.prepare('SELECT paused FROM admin_scheduler_state WHERE singleton = 1').first(),
-    db.prepare(`SELECT id, revision, due_at AS dueAt, status, finished_at AS finishedAt, commit_sha AS commit,
+    db.prepare(`SELECT id, revision, due_at AS dueAt, status, finished_at AS finishedAt, commit_sha AS "commit",
         email_status AS emailStatus, email_attempts AS emailAttempts,
         CASE WHEN ${pendingSchedule} THEN 1 ELSE 0 END AS active
       FROM admin_scheduled_publications ORDER BY active DESC, created_at DESC, id LIMIT 8`).all(),

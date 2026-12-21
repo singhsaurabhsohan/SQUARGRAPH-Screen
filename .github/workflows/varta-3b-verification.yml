@@ -81,3 +81,90 @@ jobs:
             meanEncodingCpuMs: Math.max(0, elapsed - baseline),
           }));
           JS
+
+      - name: Verify admin and privacy layouts
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -e
+          npm install --prefix "$RUNNER_TEMP/varta-browser" --no-save playwright axe-core
+          node "$RUNNER_TEMP/varta-browser/node_modules/playwright/cli.js" install chromium
+          varta_wrangler="$RUNNER_TEMP/varta-tools/node_modules/wrangler/bin/wrangler.js"
+          node "$varta_wrangler" d1 execute varta-viewers --local --persist-to "$RUNNER_TEMP/varta-d1" --file migrations/0005_scheduled_publishing.sql
+          node "$varta_wrangler" d1 execute varta-viewers --local --persist-to "$RUNNER_TEMP/varta-d1" --file migrations/0005_scheduled_publishing.sql
+          node "$varta_wrangler" dev --local --port 8787 --inspector-port 9232 --persist-to "$RUNNER_TEMP/varta-d1" > "$RUNNER_TEMP/varta-app.log" 2>&1 &
+          varta_app_pid=$!
+          trap 'kill "$varta_app_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8787/privacy/; then break; fi
+            sleep 1
+          done
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          import { createRequire } from 'node:module';
+          const require = createRequire(import.meta.url);
+          const dir = process.env.RUNNER_TEMP + '/varta-browser/node_modules/';
+          const { chromium } = require(dir + 'playwright');
+          const axe = await readFile(dir + 'axe-core/axe.min.js', 'utf8');
+          const base = 'http://127.0.0.1:8787';
+          const now = Math.floor(Date.now() / 1000);
+          const revision = 'a'.repeat(36);
+          const hash = 'b'.repeat(40);
+          const draft = { config:{ mode:'auto' }, catalogue:{ series:[] }, revision, base:hash, live:hash,
+            approved:true, job:null, staged:[], archived:[], removals:[] };
+          const pending = { id:'fixture', revision, dueAt:now+3600, status:'pending', emailStatus:null };
+          const failure = { id:'fixture-previous', revision, dueAt:now-3600,status:'needs_review', emailStatus:'sent' };
+          const browser = await chromium.launch();
+          try {
+            for (const width of [320,768,1440]) {
+              for (const name of ['schedule-ready', 'schedule-paused', 'privacy']) {
+                const context = await browser.newContext({ viewport:{width,height:900}, reducedMotion:'reduce' });
+                const page = await context.newPage();
+                const errors = [];
+                page.on('pageerror', error => errors.push(error.message));
+                await page.route('**/api/uploads', route => route.fulfill({json:{channels:[]}}));
+                await page.route('**/api/admin/session', route => route.fulfill({json:{ready:true,signedIn:true,
+                  role:'owner',adminToolsReady:true,publishingReady:true}}));
+                await page.route('**/api/admin/drafts', route => route.fulfill({json:draft}));
+                await page.route('**/api/admin/analytics?*', route => route.fulfill({json:{period:{
+                  from:'2026-12-14',through:'2026-12-20',zone:'IST'},summary:{views:0,watchSeconds:0,registered:0},top:[]}}));
+                await page.route('**/api/admin/drafts/schedule', route => route.fulfill({
+                  json:{available:true,paused:name==='schedule-paused',pending:name==='schedule-paused'?pending:null,
+                    history:name==='schedule-paused'?[failure]:[]}
+                }));
+                await page.goto(base + (name==='privacy'?'/privacy/':'/admin/'), {waitUntil:'domcontentloaded'});
+                if (name!=='privacy') {
+                  const tab=page.getByRole('tab',{name:'Publishing',exact:true});
+                  await tab.focus();
+                  await tab.press('Enter');
+                  await page.getByRole('checkbox',{name:'Pause scheduled publishing'}).waitFor();
+                  if (name==='schedule-ready') {
+                    const time=page.getByLabel('Publish time in IST');
+                    await time.fill(new Date((now+3600)*1000+19800000).toISOString().slice(0,16));
+                    await page.getByText(/ UTC$/).first().waitFor();
+                    assert.equal(await page.getByRole('button',{name:'Schedule approved revision'}).isEnabled(),true);
+                  } else {
+                    assert.equal(await page.getByRole('checkbox',{name:'Pause scheduled publishing'}).isChecked(),true);
+                    assert.equal(await page.getByRole('button',{name:'Publish now'}).isVisible(),false);
+                    await page.getByText('Failure email sent').waitFor();
+                  }
+                }
+                await page.evaluate(() => document.fonts.ready);
+                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width);
+                await page.evaluate(axe);
+                const violations = await page.evaluate(() => window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));
+                assert.deepEqual(violations.violations.map(x=>({id:x.id, nodes:x.nodes.map(n=>n.target)})),[]);
+                assert.deepEqual(errors,[]);
+                await page.screenshot({path:'screenshots/'+name+'-'+width+'.png',fullPage:true});
+                await context.close();
+                console.log('RESPONSIVE_CHECK',name,width);
+              }
+            }
+          } finally { await browser.close(); }
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: varta-3b-review-screenshots
+          path: screenshots/
