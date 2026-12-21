@@ -394,8 +394,9 @@ function applySiteSettings() {
     const setting = config.sections?.[key];
     const section = document.getElementById(key);
     if (!section) continue;
-    document.querySelectorAll(`[data-nav-section="${key}"]`).forEach(link =>
-      link.toggleAttribute('data-admin-off', setting?.show === false));
+    const off = setting?.show === false;
+    section.toggleAttribute('data-admin-off', off);
+    document.querySelectorAll(`[data-nav-section="${key}"]`).forEach(link => link.toggleAttribute('data-admin-off', off));
     const title = typeof setting?.title === 'string' ? setting.title.trim() : '';
     const heading = document.getElementById(`${key}-title`);
     if (heading && title && heading.textContent !== title) heading.textContent = title;

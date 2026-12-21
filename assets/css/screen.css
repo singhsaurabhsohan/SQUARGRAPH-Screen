@@ -64,7 +64,7 @@
 .screen-feature-dot[aria-pressed="true"]::after { width: 19px; background: var(--screen-accent); }
 .screen-play-symbol::after { border: 5px solid transparent; border-right: 0; border-left: 8px solid currentColor; content: ''; }
 
-.varta-catalogue { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(17px, 2.6vw, 36px); }
+.varta-catalogue, [data-home-rows] { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(17px, 2.6vw, 36px); }
 .varta-channel-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; border-bottom: 1px solid var(--line); }
 .varta-channel-handle { font-size: 13px; color: var(--muted); }
 .varta-channel-bar .screen-profile-actions { flex-wrap: nowrap; }

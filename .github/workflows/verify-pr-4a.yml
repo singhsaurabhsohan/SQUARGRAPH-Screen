@@ -110,6 +110,7 @@ jobs:
               await page.goto(base + '/');
               await page.getByRole('heading',{name:'Curated stories & films',exact:true}).waitFor();
               assert.equal(await page.locator('[data-home-rows] > section').first().getAttribute('id'),'row-stories');
+              assert.ok(await page.locator('[data-home-rows]').evaluate(el=>parseFloat(getComputedStyle(el).rowGap)>0));
               assert.equal(await page.locator('#playlists').isVisible(),false);
               const trailer = page.getByRole('button',{name:'Play trailer for Featured release'});
               await trailer.hover();
