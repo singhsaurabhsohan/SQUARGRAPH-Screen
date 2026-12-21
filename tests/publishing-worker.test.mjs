@@ -577,7 +577,9 @@ test('home layout and verified trailers are saved, published together, and bound
   assert.equal((await f.api('drafts/approve', auth, 'POST', { revision: current.revision })).status, 200);
   assert.equal((await f.api('drafts/publish', auth, 'POST', { revision: current.revision, base: current.base })).status, 200);
   const files = f.h.gitMutations.find(([path]) => path === 'git/trees')[1].tree;
-  const written = JSON.parse(files.find(file => file.path === 'assets/data/covers.json').content);
+  const file = files.find(file => file.path === 'assets/data/covers.json');
+  const blob = f.h.blobs.get(file.sha);
+  const written = JSON.parse(Buffer.from(blob.content, 'base64').toString('utf8'));
   assert.deepEqual(written.homepage, current.config.homepage);
   assert.deepEqual(written.slides, current.config.slides);
 });

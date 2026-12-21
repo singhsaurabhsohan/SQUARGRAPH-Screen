@@ -139,11 +139,30 @@ export function setupHomepageBuilder({ el, root, status, announce, getPins, upda
         updatePins(next);
         update(title + ' moved to pin position ' + (to + 1) + '.', control);
       });
-      return el('li', {}, el('span', {}, title), el('div', { class: 'ad-actions' }, ...controls));
+      const unpin = button('Unpin', () => {
+        updatePins(pins.filter(pin => pin !== id));
+        update(title + ' unpinned.', 'choose-pin');
+      });
+      unpin.setAttribute('aria-label', 'Unpin ' + title);
+      return el('li', {}, el('span', {}, title), el('div', { class: 'ad-actions' }, ...controls, unpin));
     }));
+    const choices = [...items].filter(([ref]) => ref.startsWith('videos:') && !pins.includes(ref.slice(7)));
+    const selectPin = el('select', { disabled: pins.length >= 6 || !choices.length },
+      el('option', { value: '' }, 'Choose a video'),
+      ...choices.map(([ref, title]) => el('option', { value: ref.slice(7) }, title)));
+    selectPin.dataset.builderFocus = 'choose-pin';
+    const pin = button('Pin video', () => {
+      if (!selectPin.value || pins.length >= 6) return;
+      updatePins([...pins, selectPin.value]);
+      update(items.get('videos:' + selectPin.value) + ' pinned.', pins.length < 5 ? 'choose-pin' : 'add-row');
+    });
+    pin.disabled = true;
+    selectPin.addEventListener('change', () => { pin.disabled = !selectPin.value; });
     root.replaceChildren(
-      el('div', { class: 'ad-panel' }, el('h2', {}, 'Pinned videos in Latest'),
-        pins.length ? pinSettings : el('p', {}, 'Pin releases from the Videos tab to order them here.')),
+      el('div', { class: 'ad-panel ad-builder-row' }, el('h2', {}, 'Pinned videos in Latest'),
+        pins.length ? pinSettings : el('p', {}, 'No pinned videos.'),
+        el('label', {}, 'Add a pin', selectPin),
+        el('div', { class: 'ad-actions' }, pin, el('span', { class: 'ad-msg' }, pins.length + ' of 6 pins'))),
       el('div', { class: 'ad-panel ad-actions' }, add, el('span', { class: 'ad-msg' }, layout.rows.length + ' of ' + maxCustomRows + ' custom rows')),
       el('ol', { class: 'ad-builder-rows' }, ...layout.order.map(renderRow)));
   }
@@ -157,14 +176,18 @@ export function setupHomepageBuilder({ el, root, status, announce, getPins, upda
       items = new Map(Object.entries(sources).flatMap(([type, list]) =>
         list.filter(item => typeof item.title === 'string' && item.title.trim()).map(item => [type + ':' + item.id, item.title])));
     },
-    content(sections) {
-      if (!changed) return {};
+    syncVisibility(sections) {
       const hidden = new Set(layout.hidden);
       for (const [id, section] of Object.entries(sections)) {
         if (section.show) hidden.delete(id);
         else hidden.add(id);
       }
-      return { homepage: { ...layout, hidden: [...hidden] } };
+      layout.hidden = [...hidden];
+    },
+    content(sections) {
+      if (!changed) return {};
+      this.syncVisibility(sections);
+      return { homepage: layout };
     },
     clear() { root.replaceChildren(); dragged = null; },
     render,

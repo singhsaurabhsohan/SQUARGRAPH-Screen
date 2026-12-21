@@ -516,6 +516,12 @@ async function saveSeries() {
   } catch (error) { say($('status'), error.message, 'error'); } finally { $('save').disabled = false; }
 }
 
+function sectionSettings() {
+  return Object.fromEntries(['Latest', 'Popular', 'Playlists'].map(key => [
+    key.toLowerCase(), { show: $(`sec${key}Show`).checked, title: $(`sec${key}Title`).value },
+  ]));
+}
+
 async function save() {
   if (activeTab === 'series') return saveSeries();
   const list = mode === 'auto' ? autoRows : manualRows;
@@ -529,9 +535,7 @@ async function save() {
     const { cover, link, button, hidden, focus, trailer, startsAt, endsAt } = row;
     next[row.id] = { cover, link: link.trim(), button: button.trim(), hidden, focus, trailer, startsAt, endsAt };
   }
-  const sections = Object.fromEntries(['Latest', 'Popular', 'Playlists'].map(key => [
-    key.toLowerCase(), { show: $(`sec${key}Show`).checked, title: $(`sec${key}Title`).value },
-  ]));
+  const sections = sectionSettings();
   $('save').disabled = true;
   say($('status'), 'Saving…');
   try {
@@ -617,6 +621,7 @@ function renderOverview() {
 }
 
 function renderHomepage() {
+  homepageBuilder.syncVisibility(sectionSettings());
   homepageBuilder.syncChoices({
     videos: feed.filter(item => !site.hidden.has(item.id)), playlists: feedPlaylists,
     series: (seriesList ?? []).filter(item => item.published !== false && item.id),
