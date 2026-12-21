@@ -91,7 +91,10 @@ try {
     if (width === 1440) {
       const seasons = page.locator('.ad-series-season');
       const handle = index => seasons.nth(index).locator('.ad-builder-handle').first();
-      await handle(0).dragTo(handle(1));
+      const dragData = await page.evaluateHandle(() => new DataTransfer());
+      await handle(1).dispatchEvent('dragstart',{dataTransfer:dragData});
+      await handle(0).dispatchEvent('dragover',{dataTransfer:dragData});
+      await handle(0).dispatchEvent('drop',{dataTransfer:dragData});
       assert.equal(await seasons.nth(0).getByLabel('Video',{exact:true}).inputValue(),ids[2]);
     } else {
       await moveSeason.focus();
