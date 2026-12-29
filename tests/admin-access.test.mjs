@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker from '../workers/screen.js';
 import { auditExpiry, authRateId, editorId } from '../workers/admin-access.js';
 import { runSocialPublishing } from '../workers/admin-social.js';
+import { directVideoLimit, largeVideoChunk, largeVideoLimit } from '../assets/js/screen-social-limits.js';
 
 const owner = 'owner@example.test';
 const editor = 'editor@example.test';
@@ -130,6 +131,8 @@ test('every application write route blocks an Editor and protected reads expose 
     ['POST', 'editors'], ['DELETE', 'editors'], ['POST', 'viewers/lookup'],
     ['POST', 'viewers/export'], ['DELETE', 'viewers'],
     ['POST', 'social-publications'], ['PUT', 'social-publications/24d8ad3d-0cde-43ce-89d7-9c97e1d9604f'],
+    ['POST', 'social-publications/24d8ad3d-0cde-43ce-89d7-9c97e1d9604f/youtube'],
+    ['PUT', 'social-publications/24d8ad3d-0cde-43ce-89d7-9c97e1d9604f/youtube'],
     ['POST', 'unrecognized'],
   ];
   const externalCalls = f.github.length;
@@ -436,4 +439,108 @@ test('a provider setup error does not block the other upload, and an uncertain s
   assert.doesNotMatch(JSON.stringify(result), /fake-secret|sensitive/);
   const retry = await (await socialVideo(f.env, cookie, post.id)).json();
   assert.deepEqual(retry.targets.map(target => target.platform), ['instagram']);
+});
+
+
+const fingerprint = 'a'.repeat(64);
+function chunkRequest(env, cookie, post, platform, start, size) {
+  const body = new Uint8Array(size);
+  if (start === 0) body.set(video);
+  return worker.fetch(new Request(url + '/api/admin/social-publications/' + post.id + '/' + platform, {
+    method: 'PUT', headers: { Origin: url, Cookie: cookie, 'Content-Type': 'video/mp4',
+      'Content-Length': String(size), 'X-VARTA-Offset': String(start), 'X-VARTA-File': post.fingerprint },
+    body,
+  }), env);
+}
+
+test('2 GB YouTube uploads recover the provider offset after a lost response and finish exactly once', async t => {
+  const ranges = [];
+  const address = 'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=secret-session-reference';
+  const f = fixture(t, true, async (endpoint, init) => {
+    if (endpoint === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: 'fake-token' });
+    if (init.method === 'POST') {
+      assert.equal(init.headers['X-Upload-Content-Length'], String(largeVideoLimit));
+      return new Response(null, { headers: { Location: address } });
+    }
+    assert.equal(endpoint, address);
+    const range = init.headers['Content-Range'];
+    ranges.push(range);
+    if (ranges.length === 1) {
+      assert.equal(range, 'bytes 0-' + (largeVideoChunk - 1) + '/' + largeVideoLimit);
+      throw new Error('network dropped after YouTube accepted the bytes');
+    }
+    if (range.startsWith('bytes */')) return new Response(null, { status: 308, headers: { Range: 'bytes=0-' + (largeVideoChunk - 124) } });
+    return Response.json({ id: '9ZrfXHgT55M', status: { privacyStatus: 'private' } });
+  });
+  socialEnvironment(f.env);
+  f.db.exec(socialSchema);
+  const cookie = await f.signIn(owner);
+  const post = { ...socialPost(['youtube']), bytes: largeVideoLimit, fingerprint };
+  assert.equal((await f.post('social-publications', { ...post, bytes: largeVideoLimit + 1 }, cookie)).status, 400);
+  assert.equal((await f.post('social-publications', { ...post, targets: ['instagram'] }, cookie)).status, 400);
+  assert.equal((await f.post('social-publications', { ...post, bytes: directVideoLimit, fingerprint: undefined, targets: ['instagram'] }, cookie)).status, 201);
+  post.id = crypto.randomUUID();
+  assert.equal((await f.post('social-publications', post, cookie)).status, 201);
+  const resource = 'social-publications/' + post.id + '/youtube';
+  assert.equal((await f.post(resource, { fingerprint: 'b'.repeat(64) }, cookie)).status, 409);
+  const window = await (await f.post(resource, { fingerprint }, cookie)).json();
+  assert.deepEqual(window, { start: 0, end: largeVideoChunk, status: 'transferring' });
+  assert.doesNotMatch(f.db.prepare('SELECT sealed FROM admin_social_upload_sessions').get().sealed, /secret-session-reference/);
+  assert.equal((await chunkRequest(f.env, cookie, post, 'youtube', 0, largeVideoChunk)).status, 502);
+  const resumed = await (await f.post(resource, { fingerprint }, cookie)).json();
+  assert.equal(resumed.start, largeVideoChunk - 123);
+  assert.equal(resumed.end - resumed.start, largeVideoChunk);
+  const last = Math.floor((largeVideoLimit - 1) / largeVideoChunk) * largeVideoChunk;
+  f.db.prepare('UPDATE admin_social_upload_sessions SET start_byte = ?, end_byte = ? WHERE post_id = ?')
+    .run(last, largeVideoLimit, post.id);
+  const final = await (await chunkRequest(f.env, cookie, post, 'youtube', last, largeVideoLimit - last)).json();
+  assert.equal(final.status, 'submitted');
+  assert.equal(ranges.at(-1), 'bytes ' + last + '-' + (largeVideoLimit - 1) + '/' + largeVideoLimit);
+  assert.equal((await (await f.post(resource, { fingerprint }, cookie)).json()).status, 'submitted');
+  assert.equal(ranges.length, 3);
+  assert.equal(f.db.prepare('SELECT count(*) AS total FROM admin_social_upload_sessions').get().total, 0);
+});
+
+test('large Facebook posts follow Page video ranges and finish only after all bytes have been acknowledged', async t => {
+  const phases = [];
+  const first = 1024 * 1024;
+  const f = fixture(t, true, async (address, init) => {
+    assert.equal(address, 'https://graph-video.facebook.com/v24.0/23456/videos');
+    const phase = init.body.get('upload_phase');
+    phases.push(phase);
+    if (phase === 'start') {
+      assert.equal(init.body.get('file_size'), String(largeVideoLimit));
+      return Response.json({ upload_session_id: '9876', video_id: '6543', start_offset: '0', end_offset: String(first) });
+    }
+    if (phase === 'transfer') {
+      assert.equal(init.body.get('upload_session_id'), '9876');
+      const start = Number(init.body.get('start_offset'));
+      const chunk = init.body.get('video_file_chunk');
+      assert.equal(chunk.size, first);
+      if (!start) assert.deepEqual(new Uint8Array(await chunk.slice(0, 12).arrayBuffer()), video);
+      const end = start + chunk.size;
+      return Response.json({ start_offset: String(end), end_offset: String(Math.min(end + first, largeVideoLimit)) });
+    }
+    assert.equal(init.body.get('published'), 'true');
+    assert.equal(init.body.get('description'), 'Facebook caption');
+    return Response.json({ success: true });
+  });
+  socialEnvironment(f.env);
+  f.db.exec(socialSchema);
+  const cookie = await f.signIn(owner);
+  const post = { ...socialPost(['facebook']), bytes: largeVideoLimit, fingerprint };
+  assert.equal((await f.post('social-publications', post, cookie)).status, 201);
+  const resource = 'social-publications/' + post.id + '/facebook';
+  assert.equal((await (await f.post(resource, { fingerprint }, cookie)).json()).end, first);
+  assert.equal((await chunkRequest(f.env, cookie, post, 'facebook', 1, first)).status, 409);
+  assert.equal((await (await chunkRequest(f.env, cookie, post, 'facebook', 0, first)).json()).start, first);
+  assert.deepEqual(phases, ['start', 'transfer']);
+  const last = largeVideoLimit - first;
+  f.db.prepare('UPDATE admin_social_upload_sessions SET start_byte = ?, end_byte = ? WHERE post_id = ?')
+    .run(last, largeVideoLimit, post.id);
+  const final = await (await chunkRequest(f.env, cookie, post, 'facebook', last, first)).json();
+  assert.equal(final.status, 'submitted');
+  assert.match(final.link, /23456\/videos\/6543$/);
+  assert.equal((await (await f.post(resource, { fingerprint }, cookie)).json()).status, 'submitted');
+  assert.deepEqual(phases, ['start', 'transfer', 'transfer', 'finish']);
 });

@@ -7,7 +7,7 @@
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
   <link rel="stylesheet" href="/admin/admin.css?v=13">
-  <script type="module" src="/admin/admin.js?v=12"></script>
+  <script type="module" src="/admin/admin.js?v=13"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -242,7 +242,7 @@
               <span class="ad-social-upload-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
-              <span class="ad-social-upload-copy"><strong>Choose an MP4</strong><small id="socialFileName">Up to 50 MiB · Vertical video recommended for Reels</small></span>
+              <span class="ad-social-upload-copy"><strong>Choose an MP4</strong><small id="socialFileName">Up to 2 GB · Use a smaller export for Reels</small></span>
               <input id="socialVideo" type="file" accept="video/mp4,.mp4" aria-describedby="socialFileName" required>
             </label>
             <label>Post title <input id="socialTitle" type="text" maxlength="100" required></label>
@@ -277,7 +277,7 @@
             <div class="ad-social-target">
               <label>
                 <span class="ad-social-logo ad-social-facebook" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 22v-9h3l.5-3.5H14V7.4c0-1 .3-1.7 1.8-1.7H18V2.6c-.4-.1-1.5-.2-2.8-.2-2.9 0-4.8 1.8-4.8 4.8v2.3H7.2V13h3.2v9z"/></svg></span>
-                <span><b>Facebook Reels</b><small id="social-facebook-state">Checking setup</small></span>
+                <span><b id="social-facebook-name">Facebook Reels</b><small id="social-facebook-state">Checking setup</small></span>
                 <input name="social-target" value="facebook" type="checkbox" disabled>
               </label>
               <details class="ad-social-options" id="social-facebook-options" hidden>
@@ -285,12 +285,12 @@
                 <label>Caption override <textarea id="social-facebook-caption" rows="2" maxlength="5000" placeholder="Use the shared caption"></textarea></label>
               </details>
             </div>
-            <p class="ad-msg">Instagram and Facebook Reels are sent for public posting. YouTube uses the visibility you choose.</p>
+            <p class="ad-msg">Meta posts are public. MP4s above 90 MB use resumable uploads for YouTube and Facebook Page video.</p>
           </section>
           <div class="ad-panel ad-social-send">
             <div class="ad-social-toolbar">
               <button class="ad-btn" id="socialSubmit" type="submit" disabled>Send to platforms</button>
-              <button class="ad-btn ad-ghost" id="socialRetry" type="button" hidden>Retry failed uploads</button>
+              <button class="ad-btn ad-ghost" id="socialRetry" type="button" hidden>Retry or resume uploads</button>
               <button class="ad-btn ad-ghost" id="socialNew" type="button" hidden>New post</button>
             </div>
             <p class="ad-msg" id="socialStatus" role="status"></p>

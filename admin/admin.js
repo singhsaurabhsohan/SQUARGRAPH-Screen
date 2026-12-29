@@ -45,8 +45,11 @@ async function api(path, options = {}) {
   const response = await fetch(`/api/admin/${path}`, {
     credentials: 'same-origin',
     ...options,
-    headers: options.video ? { 'Content-Type': 'video/mp4' } : options.image ? { 'Content-Type': 'image/webp' } :
-      options.body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: {
+      ...(options.video ? { 'Content-Type': 'video/mp4' } : options.image ? { 'Content-Type': 'image/webp' } :
+        options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...options.headers,
+    },
     body: options.video || options.image || (options.body ? JSON.stringify(options.body) : undefined)
   });
   const data = await response.json().catch(() => ({}));

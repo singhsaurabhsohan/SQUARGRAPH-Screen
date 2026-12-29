@@ -3,7 +3,7 @@ const googleOrigin = 'https://www.googleapis.com';
 const metaUploadOrigin = 'https://rupload.facebook.com';
 const numericId = /^\d{1,30}$/;
 
-class ProviderError extends Error {
+export class ProviderError extends Error {
   constructor(message, uncertain = false) {
     super(message);
     this.uncertain = uncertain;
@@ -48,14 +48,14 @@ async function parse(response, action, uncertain = false) {
   }
 }
 
-function version(env) {
+export function socialGraphVersion(env) {
   const value = env.VARTA_SOCIAL_GRAPH_VERSION || 'v24.0';
   if (!/^v\d{1,3}\.0$/.test(value)) throw new ProviderError('The Meta API version is invalid.');
   return value;
 }
 
 async function graph(env, path, params, action, publishing = false) {
-  const url = new URL(graphOrigin + '/' + version(env) + '/' + path);
+  const url = new URL(graphOrigin + '/' + socialGraphVersion(env) + '/' + path);
   const headers = { Authorization: 'Bearer ' + env.VARTA_SOCIAL_META_PAGE_TOKEN };
   if (!params) url.searchParams.set('fields', 'status_code');
   return parse(await call(url, {
@@ -86,7 +86,15 @@ function requiredId(value, pattern, action, uncertain = false) {
   return value;
 }
 
-async function uploadYouTube(env, details, stream, bytes) {
+let youtubeCredential;
+export async function youtubeAuthorization(env) {
+  const secret = env.VARTA_UPLOAD_REFRESH_TOKEN;
+  const client = env.VARTA_UPLOAD_CLIENT_ID;
+  const clientSecret = env.VARTA_UPLOAD_CLIENT_SECRET;
+  if (youtubeCredential && youtubeCredential.secret === secret && youtubeCredential.client === client &&
+      youtubeCredential.clientSecret === clientSecret && youtubeCredential.until > Date.now()) {
+    return youtubeCredential.authorization;
+  }
   const refresh = await parse(await call('https://oauth2.googleapis.com/token', {
     method: 'POST', body: new URLSearchParams({
       client_id: env.VARTA_UPLOAD_CLIENT_ID, client_secret: env.VARTA_UPLOAD_CLIENT_SECRET,
@@ -95,6 +103,24 @@ async function uploadYouTube(env, details, stream, bytes) {
   }, 'YouTube authorization'), 'YouTube authorization');
   if (typeof refresh.access_token !== 'string' || !refresh.access_token) throw new ProviderError('YouTube authorization was refused.');
   const authorization = 'Bearer ' + refresh.access_token;
+  if (Number.isFinite(refresh.expires_in) && refresh.expires_in > 60) {
+    youtubeCredential = { secret, client, clientSecret, authorization,
+      until: Date.now() + (Math.min(refresh.expires_in, 3600) - 60) * 1000 };
+  }
+  return authorization;
+}
+
+export function youtubeUploadAddress(value) {
+  let destination;
+  try { destination = new URL(value); } catch {}
+  if (!destination || destination.origin !== googleOrigin || destination.pathname !== '/upload/youtube/v3/videos' ||
+      destination.username || destination.password || !destination.searchParams.has('upload_id')) {
+    throw new ProviderError('YouTube returned an unexpected upload address.');
+  }
+  return destination;
+}
+
+export async function startYouTubeUpload(details, bytes, authorization) {
   const request = await call(googleOrigin + '/upload/youtube/v3/videos?part=snippet,status&uploadType=resumable', {
     method: 'POST',
     headers: { Authorization: authorization, 'Content-Type': 'application/json; charset=UTF-8',
@@ -104,19 +130,23 @@ async function uploadYouTube(env, details, stream, bytes) {
       status: { privacyStatus: details.visibility, selfDeclaredMadeForKids: details.madeForKids },
     }),
   }, 'YouTube upload setup');
-  let destination;
-  try { destination = new URL(request.headers.get('Location')); } catch {}
   await request.body?.cancel().catch(() => {});
-  if (!destination || destination.origin !== googleOrigin || destination.pathname !== '/upload/youtube/v3/videos' ||
-      destination.username || destination.password || !destination.searchParams.has('upload_id')) {
-    throw new ProviderError('YouTube returned an unexpected upload address.');
-  }
+  return youtubeUploadAddress(request.headers.get('Location'));
+}
+
+async function uploadYouTube(env, details, stream, bytes) {
+  const authorization = await youtubeAuthorization(env);
+  const destination = await startYouTubeUpload(details, bytes, authorization);
   const result = await parse(await call(destination, {
     method: 'PUT', duplex: 'half',
     headers: { Authorization: authorization, 'Content-Type': 'video/mp4', 'Content-Length': String(bytes) },
     body: forwardedBody(stream, bytes),
   }, 'YouTube submission', { publishing: true, timeout: 180_000 }), 'YouTube submission', true);
-  const id = requiredId(result.id, /^[a-zA-Z0-9_-]{11}$/, 'YouTube submission', true);
+  return youtubeReceipt(result);
+}
+
+export function youtubeReceipt(result) {
+  const id = requiredId(result?.id, /^[a-zA-Z0-9_-]{11}$/, 'YouTube submission', true);
   const actual = ['private', 'unlisted', 'public'].includes(result.status?.privacyStatus) ? result.status.privacyStatus : null;
   return { status: 'submitted', remote_id: id, link: 'https://www.youtube.com/watch?v=' + id,
     note: actual ? 'YouTube visibility: ' + actual + '.' : 'Check visibility and processing in YouTube Studio.' };
@@ -127,7 +157,7 @@ async function uploadInstagram(env, details, stream, bytes) {
     media_type: 'REELS', upload_type: 'resumable', caption: details.caption, share_to_feed: 'true',
   }, 'Instagram upload setup');
   const id = requiredId(container.id, numericId, 'Instagram upload setup');
-  const destination = metaUploadOrigin + '/ig-api-upload/' + version(env) + '/' + id;
+  const destination = metaUploadOrigin + '/ig-api-upload/' + socialGraphVersion(env) + '/' + id;
   if (container.uri && container.uri !== destination) throw new ProviderError('Instagram returned an unexpected upload address.');
   await metaBytes(env, destination, stream, bytes, 'Instagram');
   return { status: 'processing', container_id: id };
@@ -137,7 +167,7 @@ async function uploadFacebook(env, details, stream, bytes) {
   const endpoint = env.VARTA_SOCIAL_FACEBOOK_PAGE_ID + '/video_reels';
   const upload = await graph(env, endpoint, { upload_phase: 'start' }, 'Facebook upload setup');
   const id = requiredId(upload.video_id, numericId, 'Facebook upload setup');
-  const destination = metaUploadOrigin + '/video-upload/' + version(env) + '/' + id;
+  const destination = metaUploadOrigin + '/video-upload/' + socialGraphVersion(env) + '/' + id;
   if (upload.upload_url && upload.upload_url !== destination) throw new ProviderError('Facebook returned an unexpected upload address.');
   await metaBytes(env, destination, stream, bytes, 'Facebook');
   const result = await graph(env, endpoint, {
