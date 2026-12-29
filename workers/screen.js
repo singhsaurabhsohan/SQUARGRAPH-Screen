@@ -6,11 +6,14 @@ import { purgeDrafts } from './admin-publishing.js';
 import { uploadFeed } from './analytics-catalogue.js';
 import { publishingCron, runPublishingCron } from './admin-scheduling.js';
 import { runSocialPublishing } from './admin-social.js';
+import { publicArchiveData } from './public-archive-data.js';
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
+    const archive = publicArchiveData(request, pathname);
+    if (archive) return archive;
     if (pathname === '/api/analytics/playback') return collectAnalytics(request, env, url);
     if (pathname.startsWith('/api/youtube/')) return handleYouTube(request, env);
     if (pathname.startsWith('/admin/preview/')) return handleAdminPreview(request, env);

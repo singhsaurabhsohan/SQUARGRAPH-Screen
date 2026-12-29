@@ -14,3 +14,8 @@ README.md
 CONTENT_UPDATE_GUIDE.md
 
 migrations/
+
+# Serve the archived catalogues through the Worker with public credits.
+/assets/data/editorial.json
+/assets/data/library.json
+/*-founder-squargraph.webp
