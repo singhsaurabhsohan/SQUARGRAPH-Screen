@@ -10,7 +10,10 @@ const known = new Map([['/admin/', 'admin/index.html'], ['/series/', 'series/ind
 test('the 404 configuration serves a dedicated fallback without intercepting existing routes', async () => {
   const config = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
   assert.equal(config.assets.not_found_handling, '404-page');
-  assert.deepEqual(config.assets.run_worker_first, ['/api/uploads', '/api/uploads/', '/api/youtube/*', '/api/admin/*', '/admin/preview/*', '/api/me/*', '/api/analytics/playback']);
+  assert.deepEqual(config.assets.run_worker_first, [
+    '/api/uploads', '/api/uploads/', '/api/youtube/*', '/api/admin/*', '/admin/preview/*', '/api/me/*',
+    '/api/analytics/playback', '/assets/data/editorial.json', '/assets/data/library.json',
+  ]);
   const requestedAssets = [];
   const env = { ASSETS: { async fetch(request) {
     const { pathname } = new URL(request.url);
