@@ -1,6 +1,7 @@
 import { adminAccess, authRateId, challengeId, countAdminAuth, normaliseEmail, pruneAdminAuth } from './admin-access.js';
 import { handleAdminTools, ownerTools } from './admin-tools.js';
 import { analyticsReport } from './analytics.js';
+import { handleSocialPublishing } from './admin-social.js';
 import { BRANCH, CATALOGUE_PATH, CONFIG_PATH, fromB64, gh } from './admin-github.js';
 import { localCover, normaliseCatalogue, normaliseConfig, text } from './admin-content.js';
 import { handlePublishing, handleDraftPreview, publishingReady } from './admin-publishing.js';
@@ -174,6 +175,9 @@ async function handleApi(request, env, route, url, ctx) {
   if (!active.role) return fail('Sign in required', 401);
   if (active.role === 'editor' && (request.method !== 'GET' || !editorReads.has(route))) {
     return fail('Editors have read-only access to content.', 403);
+  }
+  if (route === 'social-publications' || route.startsWith('social-publications/')) {
+    return handleSocialPublishing(request, env, route);
   }
   if (route === 'analytics' || route === 'analytics.csv') return analyticsReport(request, env, url, route.endsWith('.csv'));
   if (ownerTools.has(route)) return handleAdminTools(request, env, active, route, url);

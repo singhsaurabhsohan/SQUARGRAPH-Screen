@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=12">
-  <script type="module" src="/admin/admin.js?v=11"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=13">
+  <script type="module" src="/admin/admin.js?v=12"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -45,6 +45,7 @@
         <button role="tab" data-tab="media" aria-selected="false">Media library</button>
         <button role="tab" data-tab="history" aria-selected="false">History</button>
         <button role="tab" data-tab="publishing" aria-selected="false" hidden>Publishing</button>
+        <button role="tab" data-tab="social" aria-selected="false" hidden>Social publishing</button>
         <button role="tab" data-tab="editors" aria-selected="false" hidden>Editors</button>
         <button role="tab" data-tab="viewers" aria-selected="false" hidden>Viewers</button>
         <button role="tab" data-tab="audit" aria-selected="false" hidden>Audit</button>
@@ -227,6 +228,80 @@
           <h2 id="restoreHeading">Live recovery</h2>
           <p id="restoreVersions" class="ad-msg"></p>
           <button id="recoverLive" class="ad-btn ad-danger" type="button">Restore previous live version</button>
+        </section>
+      </div>
+
+      <div id="tab-social" hidden>
+        <form class="ad-social-grid" id="socialComposer">
+          <section class="ad-panel ad-social-compose" aria-labelledby="socialHeading">
+            <header>
+              <h1 id="socialHeading">Social publishing</h1>
+              <p>Choose one video and send it to your selected platforms.</p>
+            </header>
+            <label class="ad-social-upload">
+              <span class="ad-social-upload-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <span class="ad-social-upload-copy"><strong>Choose an MP4</strong><small id="socialFileName">Up to 50 MiB · Vertical video recommended for Reels</small></span>
+              <input id="socialVideo" type="file" accept="video/mp4,.mp4" aria-describedby="socialFileName" required>
+            </label>
+            <label>Post title <input id="socialTitle" type="text" maxlength="100" required></label>
+            <label>Shared caption <textarea id="socialCaption" rows="4" maxlength="5000" placeholder="Write a caption for all selected platforms"></textarea></label>
+          </section>
+          <section class="ad-panel ad-social-destinations" aria-labelledby="socialDestinations">
+            <h2 id="socialDestinations">Destinations</h2>
+            <div class="ad-social-target">
+              <label>
+                <span class="ad-social-logo ad-social-youtube" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="4" fill="currentColor"/><path d="m10 8 6 4-6 4z" fill="white"/></svg></span>
+                <span><b>YouTube</b><small id="social-youtube-state">Checking setup</small></span>
+                <input name="social-target" value="youtube" type="checkbox" disabled>
+              </label>
+              <details class="ad-social-options" id="social-youtube-options" hidden open>
+                <summary>YouTube settings</summary>
+                <label>Visibility <select id="socialVisibility"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
+                <label>Made for kids <select id="socialKids"><option value="">Choose an audience</option><option value="no">No</option><option value="yes">Yes</option></select></label>
+                <label>YouTube description <textarea id="social-youtube-caption" rows="2" maxlength="5000" placeholder="Use the shared caption"></textarea></label>
+              </details>
+            </div>
+            <div class="ad-social-target">
+              <label>
+                <span class="ad-social-logo ad-social-instagram" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></span>
+                <span><b>Instagram Reels</b><small id="social-instagram-state">Checking setup</small></span>
+                <input name="social-target" value="instagram" type="checkbox" disabled>
+              </label>
+              <details class="ad-social-options" id="social-instagram-options" hidden>
+                <summary>Instagram caption</summary>
+                <label>Caption override <textarea id="social-instagram-caption" rows="2" maxlength="2200" placeholder="Use the shared caption"></textarea></label>
+              </details>
+            </div>
+            <div class="ad-social-target">
+              <label>
+                <span class="ad-social-logo ad-social-facebook" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 22v-9h3l.5-3.5H14V7.4c0-1 .3-1.7 1.8-1.7H18V2.6c-.4-.1-1.5-.2-2.8-.2-2.9 0-4.8 1.8-4.8 4.8v2.3H7.2V13h3.2v9z"/></svg></span>
+                <span><b>Facebook Reels</b><small id="social-facebook-state">Checking setup</small></span>
+                <input name="social-target" value="facebook" type="checkbox" disabled>
+              </label>
+              <details class="ad-social-options" id="social-facebook-options" hidden>
+                <summary>Facebook caption</summary>
+                <label>Caption override <textarea id="social-facebook-caption" rows="2" maxlength="5000" placeholder="Use the shared caption"></textarea></label>
+              </details>
+            </div>
+            <p class="ad-msg">Instagram and Facebook Reels are sent for public posting. YouTube uses the visibility you choose.</p>
+          </section>
+          <div class="ad-panel ad-social-send">
+            <div class="ad-social-toolbar">
+              <button class="ad-btn" id="socialSubmit" type="submit" disabled>Send to platforms</button>
+              <button class="ad-btn ad-ghost" id="socialRetry" type="button" hidden>Retry failed uploads</button>
+              <button class="ad-btn ad-ghost" id="socialNew" type="button" hidden>New post</button>
+            </div>
+            <p class="ad-msg" id="socialStatus" role="status"></p>
+          </div>
+        </form>
+        <section class="ad-panel ad-social-history" aria-labelledby="socialHistory">
+          <div class="ad-social-history-heading">
+            <h2 id="socialHistory">Recent publications</h2>
+            <button id="socialRefresh" class="ad-btn ad-ghost ad-small" type="button">Refresh status</button>
+          </div>
+          <div id="socialHistoryRows"><p class="ad-msg">No submissions yet.</p></div>
         </section>
       </div>
 

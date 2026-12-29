@@ -5,6 +5,7 @@ import { analyticsCron, collectAnalytics, purgeAnalytics } from './analytics.js'
 import { purgeDrafts } from './admin-publishing.js';
 import { uploadFeed } from './analytics-catalogue.js';
 import { publishingCron, runPublishingCron } from './admin-scheduling.js';
+import { runSocialPublishing } from './admin-social.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -26,7 +27,10 @@ export default {
     return Response.redirect(uploadFeed, 307);
   },
   async scheduled(controller, env) {
-    if (controller.cron === publishingCron) await runPublishingCron(controller, env);
+    if (controller.cron === publishingCron) await Promise.all([
+      runPublishingCron(controller, env),
+      runSocialPublishing(env, Math.floor(controller.scheduledTime / 1000)),
+    ]);
     else if (controller.cron === analyticsCron) {
       await Promise.all([
         purgeAnalytics(env.VIEWERS, controller.scheduledTime),

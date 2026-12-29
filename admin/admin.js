@@ -3,6 +3,7 @@ import { setupDevicePreview, setupHomepageBuilder } from './admin-homepage.js';
 import { setupAdminTools } from './admin-tools.js?v=1';
 import { setupAdminAnalytics } from './admin-analytics.js';
 import { setupAdminScheduling } from './admin-scheduling.js';
+import { setupSocialPublishing } from './admin-social.js';
 import { ageRatings } from '/assets/js/screen-age.js';
 const $ = id => document.getElementById(id);
 const videoIdPattern = /^[\w-]{11}$/;
@@ -44,8 +45,9 @@ async function api(path, options = {}) {
   const response = await fetch(`/api/admin/${path}`, {
     credentials: 'same-origin',
     ...options,
-    headers: options.image ? { 'Content-Type': 'image/webp' } : options.body ? { 'Content-Type': 'application/json' } : undefined,
-    body: options.image || (options.body ? JSON.stringify(options.body) : undefined)
+    headers: options.video ? { 'Content-Type': 'video/mp4' } : options.image ? { 'Content-Type': 'image/webp' } :
+      options.body ? { 'Content-Type': 'application/json' } : undefined,
+    body: options.video || options.image || (options.body ? JSON.stringify(options.body) : undefined)
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401 && path !== 'verify') { showLogin(); throw new Error('Please sign in again.'); }
@@ -585,6 +587,7 @@ const ownerTabs = new Set(['editors', 'viewers', 'audit']);
 const tabs = [...document.querySelectorAll('[data-tab]')];
 const adminTools = setupAdminTools(api);
 const adminAnalytics = setupAdminAnalytics(api, el, say);
+const socialPublishing = setupSocialPublishing(api, el, say);
 for (const tab of tabs) {
   tab.id = `open-${tab.dataset.tab}`;
   tab.setAttribute('aria-controls', `tab-${tab.dataset.tab}`);
@@ -608,6 +611,7 @@ function switchTab(name) {
   if (name === 'videos') renderVideos();
   if (name === 'homepage') renderHomepage();
   if (name === 'series') loadSeries();
+  if (name === 'social') socialPublishing.load();
   if (name === 'media') loadLibrary($('library'));
   if (name === 'history') loadHistory();
   if (name === 'publishing') {
@@ -673,6 +677,7 @@ function showLogin() {
   adminScheduling.clear();
   adminTools.clear();
   adminAnalytics.clear();
+  socialPublishing.clear();
   seriesList = null;
   adminRole = null;
   adminToolsReady = false;
@@ -690,6 +695,7 @@ async function showApp(info) {
   adminScheduling.clear();
   adminTools.clear();
   adminAnalytics.clear();
+  socialPublishing.clear();
   for (const input of document.querySelectorAll('[data-editor-disabled]')) {
     input.disabled = false;
     delete input.dataset.editorDisabled;
@@ -704,6 +710,7 @@ async function showApp(info) {
     adminToolsReady ? 'Owner' : 'Owner · Apply migration 0002 to enable Editors, viewer data tools, and audit.';
   for (const tab of tabs) if (ownerTabs.has(tab.dataset.tab)) tab.hidden = adminRole !== 'owner' || !adminToolsReady;
   $('open-publishing').hidden = !publishingEnabled;
+  $('open-social').hidden = adminRole !== 'owner';
   $('open-homepage').hidden = !publishingEnabled;
   $('save').hidden = !publishingEnabled;
   $('addSeries').hidden = !publishingEnabled;
