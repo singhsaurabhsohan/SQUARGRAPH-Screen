@@ -600,7 +600,12 @@ for (const tab of tabs) {
 }
 let activeTab = 'overview';
 function switchTab(name) {
+  if (activeTab === 'social' && name !== 'social') socialPublishing.hide();
   activeTab = name;
+  if (name === 'social' && location.hash !== '#social') history.replaceState(null, '', '#social');
+  else if (name !== 'social' && location.hash === '#social') {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
   for (const tab of tabs) {
     const current = tab.dataset.tab === name;
     tab.setAttribute('aria-selected', String(current));
@@ -732,7 +737,7 @@ async function showApp(info) {
     applyConfig(config);
     await refreshAuto();
   }
-  switchTab('overview');
+  switchTab(adminRole === 'owner' && location.hash === '#social' ? 'social' : 'overview');
   say($('status'), '');
 }
 

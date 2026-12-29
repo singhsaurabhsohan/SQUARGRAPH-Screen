@@ -6,8 +6,9 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin | VARTA by SQUARGRAPH™</title>
   <link rel="icon" href="/assets/logo/varta-favicon-32.png">
-  <link rel="stylesheet" href="/admin/admin.css?v=13">
-  <script type="module" src="/admin/admin.js?v=13"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=14">
+  <link rel="stylesheet" href="/admin/admin-social.css?v=1">
+  <script type="module" src="/admin/admin.js?v=14"></script>
 </head>
 <body>
   <header class="ad-top">
@@ -232,24 +233,86 @@
       </div>
 
       <div id="tab-social" hidden>
-        <form class="ad-social-grid" id="socialComposer">
-          <section class="ad-panel ad-social-compose" aria-labelledby="socialHeading">
-            <header>
-              <h1 id="socialHeading">Social publishing</h1>
-              <p>Choose one video and send it to your selected platforms.</p>
-            </header>
-            <label class="ad-social-upload">
-              <span class="ad-social-upload-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </span>
-              <span class="ad-social-upload-copy"><strong>Choose an MP4</strong><small id="socialFileName">Up to 2 GB · Use a smaller export for Reels</small></span>
-              <input id="socialVideo" type="file" accept="video/mp4,.mp4" aria-describedby="socialFileName" required>
-            </label>
-            <label>Post title <input id="socialTitle" type="text" maxlength="100" required></label>
-            <label>Shared caption <textarea id="socialCaption" rows="4" maxlength="5000" placeholder="Write a caption for all selected platforms"></textarea></label>
+        <header class="social-workspace-header">
+          <div>
+            <h1 id="socialHeading">Social publishing</h1>
+            <p>Publish videos and track what reaches each channel.</p>
+          </div>
+          <button class="ad-btn social-primary" id="socialNew" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+            New post
+          </button>
+        </header>
+
+        <nav class="social-workspace-nav" aria-label="Social publishing views">
+          <button type="button" data-social-view="overview" aria-pressed="true">Overview</button>
+          <button type="button" data-social-view="composer" aria-pressed="false">Create post</button>
+          <button type="button" data-social-view="activity" aria-pressed="false">Activity</button>
+        </nav>
+        <aside class="social-setup" id="socialSetup" hidden>
+          <p id="socialSetupMessage" role="status"></p>
+          <a href="https://github.com/singhsaurabhsohan/SQUARGRAPH-Screen/blob/main/ADMIN.md#social-publishing" target="_blank" rel="noopener noreferrer">Setup guide</a>
+        </aside>
+
+        <div class="social-workspace-view" id="social-view-overview">
+          <section aria-labelledby="socialOverviewHeading">
+            <div class="social-section-head">
+              <h2 id="socialOverviewHeading" tabindex="-1">Publishing overview</h2>
+              <span id="socialSample" class="social-subtle">Recent publications</span>
+            </div>
+            <div class="social-metrics">
+              <button class="social-metric" type="button" data-social-status="progress">
+                <span class="social-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span>In progress</span><strong id="socialCountProgress">—</strong>
+              </button>
+              <button class="social-metric" type="button" data-social-status="accepted">
+                <span class="social-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="m8 12 2.6 2.6L16 9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span>Accepted</span><strong id="socialCountAccepted">—</strong>
+              </button>
+              <button class="social-metric" type="button" data-social-status="attention">
+                <span class="social-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 4 9 15H3L12 4Zm0 5v4m0 3h.01" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span>Needs attention</span><strong id="socialCountAttention">—</strong>
+              </button>
+            </div>
           </section>
-          <section class="ad-panel ad-social-destinations" aria-labelledby="socialDestinations">
-            <h2 id="socialDestinations">Destinations</h2>
+          <section aria-labelledby="socialChannelsHeading">
+            <div class="social-section-head"><h2 id="socialChannelsHeading">Channels</h2></div>
+            <div class="social-channel-grid" id="socialChannels"></div>
+          </section>
+          <section class="social-surface" aria-labelledby="socialRecentHeading">
+            <div class="social-section-head">
+              <h2 id="socialRecentHeading">Recent publications</h2>
+              <button class="ad-btn ad-ghost ad-small" id="socialAllActivity" type="button">View activity</button>
+            </div>
+            <div id="socialRecentRows" aria-busy="true"></div>
+          </section>
+        </div>
+
+        <div class="social-workspace-view" id="social-view-composer" hidden>
+          <div class="social-section-head"><h2 id="socialComposerHeading" tabindex="-1">Create a post</h2></div>
+          <form class="ad-social-grid" id="socialComposer">
+            <section class="social-surface ad-social-compose" aria-labelledby="socialMediaHeading">
+              <h3 id="socialMediaHeading">Video and caption</h3>
+              <div class="social-media-preview" id="socialPreview" hidden>
+                <video id="socialVideoPreview" controls playsinline preload="metadata" aria-label="Selected video preview"></video>
+                <p id="socialPreviewError" class="social-subtle" hidden>Preview unavailable in this browser. You can still send the MP4.</p>
+              </div>
+              <div class="ad-social-upload" id="socialDrop">
+                <span class="ad-social-upload-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <div class="ad-social-upload-copy">
+                  <label for="socialVideo">Choose an MP4</label>
+                  <small id="socialFileName">Drop a video or browse · Up to 2 GB</small>
+                  <small id="socialVideoDetails" hidden></small>
+                </div>
+                <input id="socialVideo" type="file" accept="video/mp4,.mp4" aria-describedby="socialFileName" required>
+              </div>
+              <label>Post title <input id="socialTitle" type="text" maxlength="100" required></label>
+              <label>Shared caption <textarea id="socialCaption" rows="4" maxlength="5000" placeholder="Write a caption for your selected channels"></textarea></label>
+            </section>
+            <section class="social-surface ad-social-destinations" aria-labelledby="socialDestinations">
+              <h3 id="socialDestinations">Destinations</h3>
             <div class="ad-social-target">
               <label>
                 <span class="ad-social-logo ad-social-youtube" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="4" fill="currentColor"/><path d="m10 8 6 4-6 4z" fill="white"/></svg></span>
@@ -285,24 +348,52 @@
                 <label>Caption override <textarea id="social-facebook-caption" rows="2" maxlength="5000" placeholder="Use the shared caption"></textarea></label>
               </details>
             </div>
-            <p class="ad-msg">Meta posts are public. MP4s above 90 MB use resumable uploads for YouTube and Facebook Page video.</p>
-          </section>
-          <div class="ad-panel ad-social-send">
-            <div class="ad-social-toolbar">
-              <button class="ad-btn" id="socialSubmit" type="submit" disabled>Send to platforms</button>
-              <button class="ad-btn ad-ghost" id="socialRetry" type="button" hidden>Retry or resume uploads</button>
-              <button class="ad-btn ad-ghost" id="socialNew" type="button" hidden>New post</button>
+              <p class="social-subtle">Meta posts are public. MP4s above 90 MB go to YouTube or Facebook Page video.</p>
+            </section>
+            <div class="social-surface ad-social-send">
+              <div class="ad-social-toolbar">
+                <span id="socialSelection" class="social-subtle">Choose destinations to continue.</span>
+                <div class="social-send-actions">
+                  <button class="ad-btn social-primary" id="socialSubmit" type="submit" disabled>Review post</button>
+                  <button class="ad-btn social-primary" id="socialRetry" type="button" hidden>Retry or resume uploads</button>
+                  <button class="ad-btn ad-ghost" id="socialResults" type="button" hidden>View results</button>
+                </div>
+              </div>
+              <div id="socialProgress" class="social-progress" hidden>
+                <label for="socialProgressBar" id="socialProgressLabel">Sending video</label>
+                <progress id="socialProgressBar" max="100"></progress>
+              </div>
+              <p class="ad-msg" id="socialStatus" role="status"></p>
             </div>
-            <p class="ad-msg" id="socialStatus" role="status"></p>
+          </form>
+        </div>
+
+        <div class="social-workspace-view" id="social-view-activity" hidden>
+          <section class="social-surface" aria-labelledby="socialHistory">
+            <div class="social-section-head">
+              <h2 id="socialHistory" tabindex="-1">Publication activity</h2>
+              <button id="socialRefresh" class="ad-btn ad-ghost ad-small" type="button">Refresh status</button>
+            </div>
+            <div class="social-filters">
+              <label>Search by title <input id="socialSearch" type="text" maxlength="100" placeholder="Search publications"></label>
+              <div><label for="socialPlatformFilter">Platform</label><select id="socialPlatformFilter"><option value="all">All platforms</option><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option></select></div>
+              <div><label for="socialStatusFilter">Status</label><select id="socialStatusFilter"><option value="all">All statuses</option><option value="progress">In progress</option><option value="accepted">Accepted</option><option value="attention">Needs attention</option></select></div>
+            </div>
+            <p id="socialMatches" class="social-subtle" role="status"></p>
+            <div id="socialHistoryRows" aria-busy="true"></div>
+          </section>
+        </div>
+
+        <dialog class="ad-dialog social-review" id="socialReview" aria-labelledby="socialReviewHeading" aria-describedby="socialReviewHelp">
+          <h2 id="socialReviewHeading">Review before sending</h2>
+          <p id="socialReviewTitle"></p>
+          <ul id="socialReviewTargets"></ul>
+          <p id="socialReviewHelp" class="social-subtle">The selected platforms will receive this video when you confirm.</p>
+          <div class="ad-actions">
+            <button class="ad-btn ad-ghost" id="socialReviewCancel" type="button" autofocus>Cancel</button>
+            <button class="ad-btn social-primary" id="socialReviewSend" type="button">Send to platforms</button>
           </div>
-        </form>
-        <section class="ad-panel ad-social-history" aria-labelledby="socialHistory">
-          <div class="ad-social-history-heading">
-            <h2 id="socialHistory">Recent publications</h2>
-            <button id="socialRefresh" class="ad-btn ad-ghost ad-small" type="button">Refresh status</button>
-          </div>
-          <div id="socialHistoryRows"><p class="ad-msg">No submissions yet.</p></div>
-        </section>
+        </dialog>
       </div>
 
       <div id="tab-editors" hidden>
