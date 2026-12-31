@@ -56,6 +56,7 @@
 .screen-hero .screen-button { min-height: 46px; padding-inline: 19px; font-size: 14px; }
 .screen-hero .screen-button--outline { background: var(--paper); }
 .screen-hero .screen-button--outline:hover { background: var(--screen-hover); }
+.screen-hero-controls :is([data-showcase-intro], .screen-showcase-actions) .screen-button:focus-visible { box-shadow: 0 0 0 7px var(--paper); }
 .screen-feature-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; width: fit-content; margin-top: 8px; padding: 5px; border-radius: 7px; background: var(--paper); }
 .screen-feature-dot { display: grid; place-items: center; width: 31px; min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
 .screen-feature-dot::after { width: 7px; height: 7px; border-radius: 7px; background: var(--muted); content: ''; }
