@@ -120,10 +120,10 @@ async function uploadCover(file) {
 }
 
 // ---- slides editor ----
-function coverBlock(row, index) {
+function coverBlock(row) {
   const shown = artworkSource(row.cover) || row.thumb;
   const stage = el('div', { class: 'ad-stage' }, shown ? el('img', { src: shown, alt: '' }) : el('div', { class: 'ad-empty' }, 'No cover'));
-  stage.append(el('div', { class: 'ad-badge' }, ...(row.labelText ? [el('span', {}, row.labelText)] : []), el('b', {}, row.button || 'Watch')));
+  stage.append(el('div', { class: 'ad-badge' }, el('b', {}, row.button || 'Watch')));
   const file = el('input', { type: 'file', accept: 'image/*', hidden: true });
   file.addEventListener('change', async () => {
     if (!file.files[0]) return;
@@ -142,7 +142,7 @@ function field(labelText, input, hint) {
 }
 function bound(row, key, props) {
   const input = el('input', { value: row[key] || '', ...props });
-  input.addEventListener('input', () => { row[key] = input.value; if (key === 'button' || key === 'label') updateBadges(); });
+  input.addEventListener('input', () => { row[key] = input.value; if (key === 'button') updateBadges(); });
   return input;
 }
 function focusField(row) {
@@ -169,7 +169,6 @@ function render(keepFocus = true) {
     return;
   }
   rows.replaceChildren(...list.map((row, index) => {
-    row.labelText = mode === 'auto' ? (index === 0 ? 'Latest release' : 'Recent release') : row.label;
     const key = i => `${index}-${i}`;
     const fields = el('div', { class: 'ad-fields' });
     const tag = (node, i) => { node.dataset.k = key(i); return node; };
@@ -184,7 +183,6 @@ function render(keepFocus = true) {
       fields.append(
         toggle(row, 'enabled', 'Slide is on'),
         field('Title', tag(bound(row, 'title', { type: 'text', maxLength: 120, placeholder: 'Slide title (read by screen readers)' }), 't')),
-        field('Small label', tag(bound(row, 'label', { type: 'text', maxLength: 40, placeholder: 'e.g. New release (optional)' }), 'a')),
         field('Watch button link', tag(bound(row, 'link', { type: 'url', placeholder: 'YouTube link or any https link' }), 'l'), 'A YouTube link plays in the site player; other links open in a new tab.'),
         field('Button text', tag(bound(row, 'button', { type: 'text', maxLength: 20, placeholder: 'Watch' }), 'b')),
         focusField(row),
@@ -202,7 +200,7 @@ function render(keepFocus = true) {
         field('End time (IST)', tag(bound(row, 'endsAt', { type: 'datetime-local' }), 'et'))),
     );
     const off = row.kind === 'auto' ? row.hidden : row.enabled === false;
-    return el('div', { class: `ad-row${off ? ' is-off' : ''}` }, coverBlock(row, index), fields);
+    return el('div', { class: `ad-row${off ? ' is-off' : ''}` }, coverBlock(row), fields);
   }));
   preserveReadOnly();
   if (marker) {
@@ -320,7 +318,7 @@ function applyConfig(config) {
   document.querySelector(`input[name=mode][value=${mode}]`).checked = true;
   $('autoplay').checked = settings.autoplay;
   $('interval').value = settings.interval;
-  $('shade').value = config.shade || 100;
+  site.shade = config.shade || 100;
   const note = config.announcement || {};
   $('annOn').checked = note.enabled === true; $('annText').value = note.text || ''; $('annLink').value = note.link || '';
   $('annFrom').value = note.from || ''; $('annTo').value = note.to || '';
@@ -563,7 +561,7 @@ async function save() {
   say($('status'), 'Saving…');
   try {
     const data = await api('config', { method: 'PUT', body: draftInput({ content: {
-      mode, autoplay: $('autoplay').checked, interval: Number($('interval').value) || 6.5, shade: Number($('shade').value) || 100, overrides: next,
+      mode, autoplay: $('autoplay').checked, interval: Number($('interval').value) || 6.5, shade: site.shade, overrides: next,
       slides: manualRows.map(({ title, label, cover, link, button, focus, enabled, from, to, trailer, startsAt, endsAt }) =>
         ({ title, label, cover, link, button, focus, enabled, from, to, trailer, startsAt, endsAt })),
       announcement: { enabled: $('annOn').checked, text: $('annText').value, link: $('annLink').value, from: $('annFrom').value, to: $('annTo').value },
