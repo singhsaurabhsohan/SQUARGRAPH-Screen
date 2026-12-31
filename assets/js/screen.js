@@ -401,8 +401,6 @@ function applySiteSettings() {
     const heading = document.getElementById(`${key}-title`);
     if (heading && title && heading.textContent !== title) heading.textContent = title;
   }
-  const shade = Number(config.shade);
-  showcase?.style.setProperty('--hero-shade', String(Number.isFinite(shade) && shade >= 50 && shade <= 100 ? shade / 100 : 1));
 }
 
 const focusPositions = { top: 'center 12%', bottom: 'center 85%' };
@@ -420,16 +418,16 @@ function heroSlides(videos) {
     return manual.map((slide, index) => {
       const link = typeof slide.link === 'string' ? slide.link.trim() : '';
       const id = youtubeIdFrom(link) || `slide-${index + 1}`;
-      return { id, title: slide.title.trim(), label: typeof slide.label === 'string' ? slide.label.trim() : '',
+      return { id, title: slide.title.trim(),
         cover: localCover(slide.cover), link, button: buttonText(slide.button), focus: slide.focus,
         trailer: slide.trailer, key: slide.key, channel: 'VARTA' };
     });
   }
   const overrides = config.overrides && typeof config.overrides === 'object' ? config.overrides : {};
   return videos.filter(item => slideIsActive(overrides[item.id] ?? {}, now, today) &&
-    !blocked.has(youtubeIdFrom(overrides[item.id]?.link))).slice(0, slideCount).map((item, index) => {
+    !blocked.has(youtubeIdFrom(overrides[item.id]?.link))).slice(0, slideCount).map(item => {
     const own = overrides[item.id] ?? {};
-    return { ...item, label: index === 0 ? 'Latest release' : 'Recent release', cover: localCover(own.cover),
+    return { ...item, cover: localCover(own.cover),
       link: typeof own.link === 'string' ? own.link.trim() : '', button: buttonText(own.button), focus: own.focus,
       trailer: own.trailer, key: item.id };
   });
@@ -479,7 +477,7 @@ function renderShowcase(channel) {
     return;
   }
   const latest = features[0];
-  const signature = JSON.stringify(features.map(item => [item.key, item.id, item.title, item.thumbnail, item.cover, item.link, item.label, item.button,
+  const signature = JSON.stringify(features.map(item => [item.key, item.id, item.title, item.thumbnail, item.cover, item.link, item.button,
     item.focus, trailers.get(item.trailer)?.id, trailers.get(item.trailer)?.title, heroConfig?.interval, heroConfig?.autoplay]));
   if (controls.dataset.signature === signature) return;
   stopPreview();
@@ -487,8 +485,6 @@ function renderShowcase(channel) {
   latestVideoId = latest.key;
   controls.dataset.signature = signature;
 
-  const meta = showcase.querySelector('[data-showcase-meta]');
-  const title = showcase.querySelector('[data-showcase-title]');
   const play = showcase.querySelector('[data-showcase-play]');
   const slides = features.map(item => {
     const slide = element('img', 'screen-slide');
@@ -519,12 +515,6 @@ function renderShowcase(channel) {
     };
     slide.onload = () => {
       if (slide.naturalWidth < 400 && queue.length) next();
-      else {
-        slide.dataset.ready = 'true';
-        const customCover = slide.getAttribute('src') === item.cover;
-        slide.toggleAttribute('data-custom-cover', customCover);
-        if (slide.classList.contains('is-active')) title.classList.toggle('screen-visually-hidden', customCover);
-      }
     };
     slide.onerror = next;
     next();
@@ -534,10 +524,6 @@ function renderShowcase(channel) {
     if (item.key !== featuredVideoId) stopPreview();
     featuredVideoId = item.key;
     const index = features.indexOf(item);
-    meta.textContent = item.label;
-    meta.hidden = !item.label;
-    title.textContent = item.title;
-    title.classList.toggle('screen-visually-hidden', slides[index].hasAttribute('data-custom-cover'));
     play.setAttribute('aria-label', `${item.button} ${item.title}`);
     const buttonLabel = play.querySelector('[data-showcase-play-label]');
     if (buttonLabel) buttonLabel.textContent = item.button;

@@ -17,13 +17,13 @@ Sign-in is by a one-time 8-digit code emailed to the configured Owner or a liste
 Recommended: add a Cloudflare rate-limiting rule for `/api/admin/verify` and `/api/admin/request-code` (for example 10 requests per minute per IP).
 
 ## What the admin can do
-- Hero slides: Automatic (latest 5 releases) with per-release cover, Watch link, button text and hide; or Manual slides with title, label, cover, link, button text, on/off and show-from/until dates.
+- Hero slides: Automatic (latest 5 releases) with per-release cover, Watch link, button text and hide; or Manual slides with a title for assistive technology, cover, link, button text, on/off and show-from/until dates.
 - Autoplay on/off and seconds per slide.
 - Overview: video count, total views, top videos, current settings, quick links.
 - Videos: hide any video from the whole site, pin up to 6 to the start of Latest.
 - Series: create shows with seasons and episodes from your YouTube videos (cover, genre, year, description, publish on/off). Published series get a Series row on the home page and a page at /series/?s=name with Play, Resume and autoplay to the next episode.
 - Site: announcement bar (message, link, dates), Instagram and Facebook links, turn sections off or rename their headings.
-- Hero look: per-slide cover focus (top, centre, bottom) and text shade.
+- Hero look: per-slide cover focus (top, centre, bottom).
 - Media library: upload, browse, delete covers (stored in `assets/covers/`).
 - History: load an earlier version of the settings into the editor.
 
